@@ -16,3 +16,8 @@ it('terminates a process that exceeds its deadline', function () {
   expect(fn() => (new ProcessRunner())->run([PHP_BINARY, '-d', 'memory_limit=64M', '-r', 'usleep(500000);'], __DIR__, 0))
     ->toThrow(RuntimeException::class, 'time or output limit');
 });
+
+it('enforces an explicitly smaller output budget without changing the default capture budget', function () {
+  expect(fn() => (new ProcessRunner())->run([PHP_BINARY, '-r', 'echo str_repeat("x", 4096);'], __DIR__, 5, 1024))
+    ->toThrow(RuntimeException::class, 'time or output limit');
+});
