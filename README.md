@@ -199,7 +199,9 @@ projects Composer autoload mappings into an emitted directory. For example:
 ```
 
 Built-in ++PHP sources use strict types and typed declarations. Modules may be
-ordinary PHP or ++PHP; generators update the closest owning module. Custom
+ordinary PHP or ++PHP; documented errors become native `throws` clauses in
+++PHP sources. Rendering requires PHP's tokenizer extension.
+Generators update the closest owning module. Custom
 stubs retain their contents and can use `__LANGUAGE__` and
 `__SOURCE_EXTENSION__` (`.php` or `.ppphp`) explicitly. Web Component assets
 remain owned by the existing Web Component build/watch commands.

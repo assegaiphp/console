@@ -2,6 +2,8 @@
 
 namespace Assegai\Console\Core\Schematics\Enumerations;
 
+use Assegai\Console\Core\Schematics\PpphpSourceRenderer;
+
 enum ProjectLanguage: string
 {
   case PHP = 'php';
@@ -14,14 +16,6 @@ enum ProjectLanguage: string
 
   public function render(string $content): string
   {
-    if ($this === self::PHP || str_contains($content, 'declare(strict_types=1)')) {
-      return $content;
-    }
-
-    if (!str_starts_with($content, '<?php')) {
-      throw new \RuntimeException('A ++PHP source template must start with <?php.');
-    }
-
-    return substr_replace($content, "\n\ndeclare(strict_types=1);", 5, 0);
+    return $this === self::PHP ? $content : (new PpphpSourceRenderer())->render($content);
   }
 }

@@ -74,6 +74,11 @@ it('renders every maintained source schematic for the selected language', functi
     if ($schematic === 'interceptor') {
       expect($source)->toContain('use ($context): ExecutionContext');
     }
+    if ($schematic === 'page') {
+      expect($source)->toContain('getSamplePage(): ComponentInterface throws ReflectionException, ContainerException');
+      expect(file_get_contents($workspace . '/app/Features/SampleController.ppphp'))
+        ->toContain('getSamplePage(): ComponentInterface throws ReflectionException, ContainerException');
+    }
   });
 })->with([
   ['class', 'Sample'], ['interface', 'SampleInterface'], ['enum', 'Sample'],
@@ -126,6 +131,18 @@ it('supports a per-command language override without changing workspace settings
     expect($tester->execute(['schematic' => 'service', 'name' => 'sample', '--directory' => $workspace, '--language' => 'php']))->toBe(0);
     expect(file_get_contents($workspace . '/app/Sample/SampleService.php'))->not->toContain('declare(strict_types=1);');
     expect(file_get_contents($workspace . '/assegai.json'))->toBe($config);
+  });
+});
+
+it('keeps native PHP page error documentation without adding ++PHP clauses', function () {
+  withAuthoredSourceWorkspace(function (string $workspace): void {
+    $tester = new CommandTester(new Generate());
+    expect($tester->execute(['schematic' => 'page', 'name' => 'sample', '--directory' => $workspace, '--language' => 'php']))->toBe(0);
+    foreach (['Service', 'Controller'] as $kind) {
+      $source = file_get_contents($workspace . '/app/Sample/Sample' . $kind . '.php');
+      expect($source)->toContain('@throws ReflectionException', '@throws ContainerException');
+      expect($source)->not->toContain(' throws ');
+    }
   });
 });
 
