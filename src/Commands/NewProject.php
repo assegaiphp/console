@@ -3,6 +3,8 @@
 namespace Assegai\Console\Commands;
 
 use Assegai\Console\Core\WorkspaceManager;
+use Assegai\Console\Core\ProjectCompiler;
+use Assegai\Console\Core\Schematics\Enumerations\ProjectLanguage;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\FormatterHelper;
@@ -26,7 +28,9 @@ class NewProject extends Command
   {
     $this->addArgument('name', InputArgument::OPTIONAL, 'The name of the project');
     $this
-      ->addOption('directory', 'd', InputArgument::OPTIONAL | InputOption::VALUE_REQUIRED, 'The path to create the project in', getcwd())
+      ->addOption('directory', 'd', InputOption::VALUE_REQUIRED, 'The path to create the project in', getcwd() ?: '.')
+      ->addOption('language', null, InputOption::VALUE_REQUIRED, 'The authored source language: php or ppphp.', 'php')
+      ->addOption('compiler', null, InputOption::VALUE_REQUIRED, 'Absolute path to a local ++PHP PHP script supporting managed framework setup (required for ppphp).')
       ->addOption('skip-git', 'g', InputOption::VALUE_NONE, 'Skip git repository initialization');
   }
 
@@ -38,14 +42,32 @@ class NewProject extends Command
     $projectName = $input->getArgument('name');
     $projectDirectory = $input->getOption('directory');
 
-    /** @var FormatterHelper $formatter */
-    $formatter = $this->getHelper('formatter');
-    /** @var QuestionHelper $questionHelper */
-    $questionHelper = $this->getHelper('question');
-    $workspaceManager = new WorkspaceManager($input, $output, $formatter, $questionHelper);
+    $languageValue = $input->getOption('language');
+    $language = is_string($languageValue) ? ProjectLanguage::tryFrom($languageValue) : null;
+    $compilerPath = $input->getOption('compiler');
+    if ($language === null || ($projectName !== null && !is_string($projectName)) || !is_string($projectDirectory)) {
+      $output->writeln('<error>Specify a valid project name, directory and language (php or ppphp).</error>');
+      return Command::INVALID;
+    }
+    $compiler = null;
+    try {
+      if ($language === ProjectLanguage::PPPHP) {
+        if (!is_string($compilerPath) || $compilerPath === '') {
+          throw new \RuntimeException('Creating a ++PHP project requires an explicit local --compiler path.');
+        }
+        $compiler = new ProjectCompiler($compilerPath);
+        $compiler->assertSupported(getcwd() ?: '.');
+      } elseif ($compilerPath !== null) {
+        throw new \RuntimeException('--compiler requires --language=ppphp.');
+      }
+    } catch (\RuntimeException $error) {
+      $output->writeln($error->getMessage(), OutputInterface::OUTPUT_RAW);
+      return Command::INVALID;
+    }
+    $workspaceManager = $this->createWorkspaceManager($input, $output);
 
-    if ($errorCode = $workspaceManager->init($projectName, $projectDirectory)) {
-      $output->writeln($formatter->formatBlock('Failed to create project', 'error', true));
+    if ($errorCode = $workspaceManager->init($projectName, $projectDirectory, $language)) {
+      $output->writeln('<error>Failed to create project.</error>');
       return $errorCode;
     }
 
@@ -53,13 +75,37 @@ class NewProject extends Command
 
     $output->writeln('');
     if ($errorCode = $workspaceManager->install()) {
-      $output->writeln($formatter->formatBlock('Failed to install project', 'error', true));
+      $output->writeln('<error>Failed to install project.</error>');
       return $errorCode;
+    }
+
+    if ($compiler !== null) {
+      $output->writeln('<info>Initializing and building the ++PHP project...</info>');
+      try {
+        $compiler->prepare($projectPath);
+        if ($workspaceManager->refreshAutoload() !== Command::SUCCESS) {
+          return Command::FAILURE;
+        }
+        $compiler->verifyFinalBuild($projectPath);
+      } catch (\RuntimeException $error) {
+        $output->writeln($error->getMessage(), OutputInterface::OUTPUT_RAW);
+        return Command::FAILURE;
+      }
     }
 
     $output->writeln('');
     $this->printSuccessMessage($output, $projectPath);
     return Command::SUCCESS;
+  }
+
+  protected function createWorkspaceManager(InputInterface $input, OutputInterface $output): WorkspaceManager
+  {
+    $formatter = $this->getHelper('formatter');
+    $questionHelper = $this->getHelper('question');
+    if (!$formatter instanceof FormatterHelper || !$questionHelper instanceof QuestionHelper) {
+      throw new \LogicException('Project creation requires the standard console helpers.');
+    }
+    return new WorkspaceManager($input, $output, $formatter, $questionHelper);
   }
 
   /**

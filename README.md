@@ -208,6 +208,21 @@ when configured, including an explicit external dependency directory.
 Selecting ++PHP for generation does not install a compiler or build the project.
 Run the configured compiler workflow before using the generated sources.
 
+To create a mixed ++PHP project with a selected local compiler:
+
+```bash
+assegai new catalog --language=ppphp --compiler=/absolute/path/to/ppphp
+```
+
+The compiler must support managed Assegai initialization, guarded first-build
+configuration, `build` and `doctor`. The CLI checks these capabilities before
+creating the workspace. Native PHP remains the default for `assegai new`.
+The root module and controller use ++PHP; the starter service, startup and
+configuration retain native PHP bodies. The selected compiler owns the build
+configuration. Creation succeeds after dependency installation, the complete
+first build, Composer lock/autoload refresh, and verification of the final build.
+Failures preserve the new workspace for inspection and do not report it ready.
+
 Database-aware commands also support MySQL, MariaDB, PostgreSQL, SQLite, and MSSQL where applicable.
 
 ## Web Component groups
