@@ -2,6 +2,7 @@
 
 namespace Assegai\Console\WebComponents;
 
+use Assegai\Console\Core\SourceLayout;
 use Assegai\Console\Util\Path;
 use InvalidArgumentException;
 
@@ -26,7 +27,7 @@ final class WebComponentGroupResolver
       if ($selected !== []) {
         throw new InvalidArgumentException('No Web Component groups are configured.');
       }
-      return [new WebComponentGroup($workspace, null, [Path::join($workspace, 'src')],
+      return [new WebComponentGroup($workspace, null, [SourceLayout::load($workspace)->sourceDirectory],
         WebComponentConfig::getOutputPath($workspace), $cache, WebComponentConfig::getHotReloadPath($workspace))];
     }
 

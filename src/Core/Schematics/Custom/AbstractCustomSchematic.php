@@ -76,7 +76,7 @@ abstract class AbstractCustomSchematic implements SchematicInterface
 
   protected function writeRelativeFile(string $relativePath, string $content): int
   {
-    $target = Path::join($this->context->getWorkspace(), $this->replaceTokens($relativePath));
+    $target = $this->context->sourceLayout->outputPath($this->replaceTokens($relativePath));
     $directory = dirname($target);
 
     if (! is_dir($directory) && ! mkdir($directory, 0755, true) && ! is_dir($directory)) {

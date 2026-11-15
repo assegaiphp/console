@@ -32,7 +32,7 @@ trait SchematicPathIntrospectionTrait
    */
   protected function getFilePath(): string
   {
-    return Path::join($this->path, $this->getRelativeFilename());
+    return $this->getSourceLayout()->outputPath($this->getRelativeFilename());
   }
 
   /**
@@ -42,7 +42,7 @@ trait SchematicPathIntrospectionTrait
    */
   protected function getFileName(): string
   {
-    return $this->getClassName() . '.php';
+    return $this->getClassName() . $this->getSourceLayout()->language->extension();
   }
 
   /**
@@ -55,7 +55,7 @@ trait SchematicPathIntrospectionTrait
     $tail = '';
 
     if ($this->inspector->isValidWorkspace($this->path)) {
-      $tail = 'src';
+      $tail = $this->getSourceLayout()->sourceRoot;
     }
 
     if ($this->subdirectory) {
@@ -106,6 +106,6 @@ trait SchematicPathIntrospectionTrait
 
   protected function isFlatOutput(): bool
   {
-    return property_exists($this, 'isFlat') && $this->isFlat;
+    return $this->isFlat;
   }
 }

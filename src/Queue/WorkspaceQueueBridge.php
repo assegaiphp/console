@@ -3,6 +3,7 @@
 namespace Assegai\Console\Queue;
 
 use Assegai\Console\Api\WorkspaceApiBridge;
+use Assegai\Console\Util\ComposerManifest;
 use Assegai\Common\Interfaces\Queues\QueueInterface;
 use Psr\Log\NullLogger;
 use ReflectionClass;
@@ -526,10 +527,10 @@ class WorkspaceQueueBridge
       return;
     }
 
-    $autoloadFile = $this->workspace . '/vendor/autoload.php';
+    $autoloadFile = ComposerManifest::autoloadFile($this->workspace);
 
     if (!is_file($autoloadFile)) {
-      throw new RuntimeException('This project is missing vendor/autoload.php. Run composer install first.');
+      throw new RuntimeException('This project is missing its configured Composer autoloader. Run composer install first.');
     }
 
     require_once $autoloadFile;

@@ -5,6 +5,8 @@
   "projectType": "project",
   "root": "",
   "sourceRoot": "src",
+  "sourceNamespace": "Assegai\\App",
+  "language": "php",
   "scripts": {
     "test": "vendor/bin/pest tests"
   },

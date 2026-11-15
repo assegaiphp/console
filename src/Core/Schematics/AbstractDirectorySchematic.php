@@ -236,7 +236,13 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
         }
 
         foreach ($directoryStructure as $name => $content) {
-            $path = Path::join($workingDirectory, $name);
+            if (is_string($content) && str_ends_with($name, '.php')) {
+                $name = substr($name, 0, -4) . $this->getSourceLayout()->language->extension();
+                $content = $this->getSourceLayout()->language->render($content);
+            }
+            $path = $this->getSourceLayout()->outputPath(
+                substr($workingDirectory, strlen($this->getSourceLayout()->workspace) + 1) . '/' . $name,
+            );
             if (is_array($content)) {
                 if (!$this->writeFiles($path, $content)) {
                     $this->output->writeln("<error>Failed creating directory $path</error>");
@@ -254,7 +260,7 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
 
                 $bytes = format_bytes($bytes);
 
-                $filename = str_replace(Path::join($this->path, 'src') . DIRECTORY_SEPARATOR, '', $path);
+                $filename = str_replace($this->getSourceLayout()->sourceDirectory . DIRECTORY_SEPARATOR, '', $path);
                 $this->output->writeln("<info>CREATE</info> $filename ($bytes)");
             }
         }
@@ -269,13 +275,14 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
      */
     protected function getRootDirectoryPath(): string
     {
-        $segments = array_merge([$this->path, 'src'], $this->getSubdirectorySegments());
+        $segments = array_merge([$this->getSourceLayout()->sourceDirectory], $this->getSubdirectorySegments());
 
         if ($this->shouldNestGeneratedDirectory()) {
             $segments[] = $this->directoryName;
         }
 
-        return Path::join(...$segments);
+        $root = Path::join(...$segments);
+        return $this->getSourceLayout()->destination(substr($root, strlen($this->getSourceLayout()->workspace) + 1));
     }
 
     /**
@@ -326,7 +333,10 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
             return Command::SUCCESS;
         }
 
-        $moduleFilename = $this->getParentModuleFilename() ?: 'AppModule';
+        $moduleFilename = $this->getSourceLayout()->nearestModule(
+            $this->shouldNestGeneratedDirectory() ? dirname($this->getRootDirectoryPath()) : $this->getRootDirectoryPath(),
+            $this->nameText->pascalCase() . 'Module',
+        ) ?: 'AppModule';
         $previousWorkingDirectory = getcwd();
 
         if (!@chdir($this->path)) {
@@ -375,49 +385,6 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
             'exports' => [],
             'config' => [],
         ];
-    }
-
-    /**
-     * Get the parent module filename relative to src/.
-     */
-    private function getParentModuleFilename(): false|string
-    {
-        $segments = $this->getSubdirectorySegments();
-
-        if (empty($segments)) {
-            return false;
-        }
-
-        $workingDirectory = Path::join(...array_merge([$this->path, 'src'], $segments));
-        if (!is_dir($workingDirectory)) {
-            return false;
-        }
-
-        $localFiles = scandir($workingDirectory);
-
-        if (false === $localFiles) {
-            $this->output->writeln("<error>Failed to scan the directory: $workingDirectory</error>");
-            return false;
-        }
-
-        $generatedModuleFilename = $this->nameText->pascalCase() . 'Module.php';
-        $candidateModules = array_values(array_filter(
-            $localFiles,
-            static fn(string $file): bool => $file !== $generatedModuleFilename && str_ends_with($file, 'Module.php')
-        ));
-        sort($candidateModules);
-
-        if (empty($candidateModules)) {
-            return false;
-        }
-
-        $preferredParentModuleFilename = $segments[array_key_last($segments)] . 'Module.php';
-
-        if (in_array($preferredParentModuleFilename, $candidateModules, true)) {
-            return Path::join(...array_merge($segments, [$preferredParentModuleFilename]));
-        }
-
-        return Path::join(...array_merge($segments, [$candidateModules[0]]));
     }
 
     /**

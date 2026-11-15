@@ -94,6 +94,27 @@ The OpenSwoole path is currently experimental. Treat it as an opt-in runtime for
 - `config/secure.php`: database credentials, auth secrets, and other sensitive overrides; it overrides the lower-priority config files when present
 - `assegai.json`: Assegai project settings, scripts, runtime config, and CLI behavior
 - `bootstrap.php`: entry point used by the local server
+- `app.php`: reusable application factory; keep application setup inside its returned callable
+
+The HTTP bootstrap and other launchers can use the same `app.php` factory.
+Loading that file does not create or run the application. Composer metadata
+under `extra.assegai` declares `appFactory` and the fully qualified `rootModule`
+for tools that discover the application without executing it.
+
+Trusted process configuration can supply `ASSEGAI_STARTUP` as a JSON object
+containing `autoload` and `paths`. The autoloader must be an absolute readable
+local file. The paths object must explicitly contain `applicationRoot`,
+`configurationDirectory`, `secretsDirectory`, `stateDirectory`,
+`composerDirectory`, `environmentFile` (string or null), and `readOnly` (boolean).
+The application root must identify this application's directory. Invalid or
+empty explicit configuration fails startup. The payload is limited to 16 KiB.
+Without that environment variable, the app uses its adjacent Composer autoloader
+and existing `ASSEGAI_WORKING_DIR` behavior.
+
+Existing customized bootstraps require an explicit migration: move application
+creation and all custom setup into the factory, use the maintained bootstrap,
+and declare matching Composer metadata. Ordinary updates preserve legacy
+bootstraps and do not claim that they implement this contract.
 
 ## Learn More
 

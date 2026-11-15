@@ -184,6 +184,29 @@ Useful options include:
 
 - `--flat` to generate directly into the target path instead of creating a name-based subdirectory
 - `--path` to place generated files at a source-relative path
+- `--language php|ppphp` to select the authored source language for that invocation
+
+Generators read `sourceRoot`, `sourceNamespace`, and `language` from `assegai.json`.
+Native PHP remains the default. Keep `sourceNamespace` explicit when a compiler
+projects Composer autoload mappings into an emitted directory. For example:
+
+```json
+{
+  "sourceRoot": "app",
+  "sourceNamespace": "Acme\\Catalog",
+  "language": "ppphp"
+}
+```
+
+Built-in ++PHP sources use strict types and typed declarations. Modules may be
+ordinary PHP or ++PHP; generators update the closest owning module. Custom
+stubs retain their contents and can use `__LANGUAGE__` and
+`__SOURCE_EXTENSION__` (`.php` or `.ppphp`) explicitly. Web Component assets
+remain owned by the existing Web Component build/watch commands.
+Package, schematic, API and queue discovery use Composer's `config.vendor-dir`
+when configured, including an explicit external dependency directory.
+Selecting ++PHP for generation does not install a compiler or build the project.
+Run the configured compiler workflow before using the generated sources.
 
 Database-aware commands also support MySQL, MariaDB, PostgreSQL, SQLite, and MSSQL where applicable.
 

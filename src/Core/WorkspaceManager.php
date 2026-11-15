@@ -157,9 +157,22 @@ class WorkspaceManager
         'psr-4' => [
           $namespace => 'src/'
         ]
-      ]
+      ],
+      'extra' => [
+        'assegai' => [
+          'appFactory' => 'app.php',
+          'rootModule' => rtrim($namespace, '\\') . '\\AppModule',
+        ],
+      ],
     ]);
     $targetComposerConfigPath = Path::join($projectDirectory, 'composer.json');
+
+    $assegaiConfig['sourceNamespace'] = rtrim($namespace, '\\');
+    $assegaiConfig['language'] = 'php';
+    if (false === file_put_contents($targetAssegaiConfigPath, json_encode($assegaiConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL)) {
+      $this->output->writeln('<error>Failed to save authored source settings.</error>');
+      return Command::FAILURE;
+    }
 
     if (! file_put_contents($targetComposerConfigPath, json_encode($composerConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL) ) {
       $this->output->writeln("<error>\nFailed to create composer.json file</error>");
@@ -382,7 +395,7 @@ class WorkspaceManager
    */
   private function updateNamespace(string $projectDirectory, string $namespace): int
   {
-    $filePaths = ['bootstrap.php', 'src/AppModule.php', 'src/AppController.php', 'src/AppService.php'];
+    $filePaths = ['bootstrap.php', 'app.php', 'src/AppModule.php', 'src/AppController.php', 'src/AppService.php'];
 
     if (file_exists(Path::join($projectDirectory, 'config', 'secure.php'))) {
       $filePaths[] = 'config/secure.php';

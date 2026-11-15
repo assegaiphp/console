@@ -3,6 +3,7 @@
 namespace Assegai\Console\Core\Packages;
 
 use Assegai\Console\Util\Path;
+use Assegai\Console\Util\ComposerManifest;
 use Composer\Autoload\ClassLoader;
 
 class InstalledPackageExtensionLoader
@@ -14,14 +15,14 @@ class InstalledPackageExtensionLoader
    */
   public static function load(string $workspace, bool $requireAutoload = true): array
   {
-    $vendorPath = Path::join($workspace, 'vendor');
+    $vendorPath = ComposerManifest::vendorDirectory($workspace);
 
     if (!is_dir($vendorPath)) {
       return [];
     }
 
     if ($requireAutoload) {
-      $workspaceAutoload = Path::join($workspace, 'vendor', 'autoload.php');
+      $workspaceAutoload = Path::join($vendorPath, 'autoload.php');
 
       if (is_file($workspaceAutoload)) {
         require_once $workspaceAutoload;

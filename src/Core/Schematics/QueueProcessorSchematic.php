@@ -128,7 +128,7 @@ PHP;
       return $this->namespace . '\\Jobs\\' . $type;
     }
 
-    $rootJobsDirectory = Path::join($this->path, 'src', 'Jobs');
+    $rootJobsDirectory = Path::join($this->getSourceLayout()->sourceDirectory, 'Jobs');
 
     if (is_dir($rootJobsDirectory)) {
       return $this->getRootNamespace() . '\\Jobs\\' . $type;
@@ -139,7 +139,7 @@ PHP;
 
   private function getFeatureDirectory(): string
   {
-    $directory = Path::join($this->path, 'src');
+    $directory = $this->getSourceLayout()->sourceDirectory;
 
     if ($this->subdirectory !== '') {
       foreach (explode('/', $this->subdirectory) as $token) {
@@ -147,7 +147,7 @@ PHP;
       }
     }
 
-    return Path::join($directory, $this->properName);
+    return $this->isFlat ? $directory : Path::join($directory, $this->properName);
   }
 
   private function getRootNamespace(): string

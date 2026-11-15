@@ -10,5 +10,6 @@ class InterfaceSchematic extends AbstractClassSchematic
   {
     $this->suffix = 'interface';
     $this->template = ClassTemplate::INTERFACE;
+    $this->namespaceSuffix = $this->getResolvedNamespaceSuffix();
   }
 }
