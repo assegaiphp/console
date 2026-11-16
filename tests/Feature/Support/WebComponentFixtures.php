@@ -99,25 +99,26 @@ function createFakeEsbuildBinary(): string
   }
 
   $filename = $binDirectory . '/esbuild';
-  file_put_contents($filename, <<<'BASH'
-#!/usr/bin/env bash
-outfile=""
-
-for arg in "$@"; do
-  case "$arg" in
-    --outfile=*)
-      outfile="${arg#--outfile=}"
-      ;;
-  esac
-done
-
-if [ -z "$outfile" ]; then
-  exit 1
-fi
-
-mkdir -p "$(dirname "$outfile")"
-printf '%s\n' '// fake esbuild bundle' > "$outfile"
-BASH);
+  file_put_contents($filename, '#!' . PHP_BINARY . "\n" . <<<'PHP'
+<?php
+$outfile = $metafile = null;
+foreach ($argv as $argument) {
+  if (str_starts_with($argument, '--outfile=')) { $outfile = substr($argument, 10); }
+  if (str_starts_with($argument, '--metafile=')) { $metafile = substr($argument, 11); }
+}
+if ($outfile === null) { exit(1); }
+if (!is_dir(dirname($outfile))) { mkdir(dirname($outfile), 0755, true); }
+file_put_contents($outfile, '// fake esbuild bundle' . PHP_EOL);
+if ($metafile !== null) {
+  $inputs = [];
+  preg_match_all("/import '([^']+)'/", file_get_contents($argv[1]), $imports);
+  foreach ($imports[1] as $import) {
+    $path = realpath(dirname($argv[1]) . '/' . $import);
+    $inputs[substr($path, strlen(getcwd()) + 1)] = [];
+  }
+  file_put_contents($metafile, json_encode(['inputs' => $inputs, 'outputs' => [substr($outfile, strlen(getcwd()) + 1) => []]]));
+}
+PHP);
   chmod($filename, 0755);
 
   return $binDirectory;

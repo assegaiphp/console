@@ -51,7 +51,8 @@ class ApplicationFactory
 
     $resolvedWorkspace = self::resolveWorkspace($workspace, $normalizedArgv);
 
-    $extensions = self::isReleaseCheck($application, $normalizedArgv) ? [] : InstalledPackageExtensionLoader::load($resolvedWorkspace);
+    $extensions = self::usesIsolatedBuiltin($application, $normalizedArgv)
+      ? [] : InstalledPackageExtensionLoader::load($resolvedWorkspace);
     foreach ($extensions as $extension) {
       $application->addCommands($extension->instantiateCommands());
     }
@@ -62,12 +63,17 @@ class ApplicationFactory
   }
 
   /** @param list<string> $argv */
-  private static function isReleaseCheck(Application $application, array $argv): bool
+  private static function usesIsolatedBuiltin(Application $application, array $argv): bool
   {
-    $name = (new ArgvInput($argv))->getFirstArgument();
-    if ($name === null) { return false; }
+    $input = new ArgvInput($argv);
+    $name = $input->getFirstArgument();
+    if ($name === null) {
+      return false;
+    }
     try {
-      return $application->find($name) instanceof ReleaseCheck;
+      $command = $application->find($name);
+      return $command instanceof ReleaseCheck || $input->hasParameterOption('--compiler', onlyParams: true)
+        && ($command instanceof ApiExport || $command instanceof ApiClient || $command instanceof Serve || $command instanceof NewProject);
     } catch (CommandNotFoundException) {
       return false;
     }
@@ -105,7 +111,7 @@ class ApplicationFactory
   }
 
   /**
-   * @param list<string> $argv
+   * @param string[] $argv
    */
   private static function resolveWorkspace(?string $workspace, array $argv): string
   {
@@ -116,6 +122,10 @@ class ApplicationFactory
     $fallback = Path::normalize(getcwd() ?: '.');
 
     foreach ($argv as $index => $argument) {
+      if (!is_string($argument)) {
+        continue;
+      }
+
       if (str_starts_with($argument, '--directory=')) {
         return Path::normalize(substr($argument, strlen('--directory=')));
       }

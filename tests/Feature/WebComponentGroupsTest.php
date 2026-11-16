@@ -85,6 +85,27 @@ PHP);
   return $filename;
 }
 
+it('removes obsolete CSS from the legacy bundle using the shared emitted-output metadata', function () {
+  $workspace = createWebComponentCommandWorkspace();
+  $previousPath = getenv('PATH') ?: '';
+  try {
+    mkdir($workspace . '/bin');
+    symlink(groupEsbuildFixture($workspace), $workspace . '/bin/esbuild');
+    putenv('PATH=' . $workspace . '/bin' . PATH_SEPARATOR . $previousPath);
+    file_put_contents($workspace . '/src/shared.css', 'body{color:red}');
+    $builder = new WebComponentBuilder();
+    expect($builder->build($workspace))->toBe(0)
+      ->and($workspace . '/public/js/assegai-components.min.css')->toBeFile()
+      ->and($workspace . '/.cache/assegai/esbuild-meta.json')->toBeFile();
+    unlink($workspace . '/src/shared.css');
+    expect($builder->build($workspace))->toBe(0)
+      ->and(file_exists($workspace . '/public/js/assegai-components.min.css'))->toBeFalse();
+  } finally {
+    putenv('PATH=' . $previousPath);
+    deleteWebComponentCommandWorkspace($workspace);
+  }
+});
+
 it('builds and lists explicit groups while preserving every unselected artifact', function () {
   $workspace = createWebComponentCommandWorkspace(['groups' => componentGroups()]);
   $previousPath = getenv('PATH') ?: '';

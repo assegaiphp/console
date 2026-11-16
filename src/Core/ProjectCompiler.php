@@ -2,6 +2,8 @@
 
 namespace Assegai\Console\Core;
 
+use Assegai\Console\Api\ApiFormat;
+use Assegai\Console\Api\SelectedApiExport;
 use Assegai\Console\Util\ProcessRunner;
 use RuntimeException;
 
@@ -44,6 +46,47 @@ final class ProjectCompiler
     if (count($supported) !== 4) {
       throw new RuntimeException('The selected compiler must support managed init, first-build configuration, build and doctor.');
     }
+  }
+
+  /** @return non-empty-list<string> */
+  public function developmentCommand(string $workspace, string $consoleEntrypoint, string $runtime, string $host, int $port, bool $open = false): array
+  {
+    $capabilities = $this->execute(['dev', '--capabilities', '--format=json'], $workspace, timeoutSeconds: 5);
+    if (($capabilities['formatVersion'] ?? null) !== 1 || ($capabilities['kind'] ?? null) !== 'development-capabilities'
+      || ($capabilities['sessionProtocol'] ?? null) !== 1 || ($capabilities['nativePlanProtocol'] ?? null) !== 1
+      || !is_array($capabilities['frameworks'] ?? null) || !in_array('assegai', $capabilities['frameworks'], true)
+      || !is_array($capabilities['runtimes'] ?? null) || !in_array($runtime, $capabilities['runtimes'], true)) {
+      throw new RuntimeException('The selected compiler does not support the required Assegai development session protocol and runtime.');
+    }
+    if (($capabilities['processTreeSupport'] ?? null) !== true || !function_exists('pcntl_exec')) {
+      throw new RuntimeException('Compiled development sessions require supported foreground process ownership on this platform.');
+    }
+    $command = [
+      PHP_BINARY, $this->filename, 'dev', '--framework=assegai', '--working-directory=' . $workspace,
+      '--console-entrypoint=' . $consoleEntrypoint, '--php=' . PHP_BINARY, '--runtime=' . $runtime,
+      '--host=' . $host, '--port=' . $port,
+    ];
+    if ($open) {
+      $command[] = '--open';
+    }
+    return $command;
+  }
+
+  public function selectedApiExport(string $workspace, ApiFormat $format): SelectedApiExport
+  {
+    $entrypoint = realpath(__DIR__ . '/../../bin/assegai');
+    if ($entrypoint === false) {
+      throw new RuntimeException('Cannot identify this Console installation.');
+    }
+    $result = $this->runner->run([
+      PHP_BINARY, '-d', 'memory_limit=512M', $this->filename, 'dev:api-export', '--framework=assegai',
+      '--working-directory=' . $workspace, '--console-entrypoint=' . $entrypoint,
+      '--export-format=' . $format->value, '--format=json',
+    ], $workspace, timeoutSeconds: 30, maxOutputBytes: SelectedApiExport::MAX_ENVELOPE_BYTES + 4096);
+    if (!$result->successful) {
+      throw new RuntimeException('The compiler could not read the selected API export. ' . trim(substr($result->stderr, 0, 4096)));
+    }
+    return SelectedApiExport::fromJson($result->stdout, $format);
   }
 
   public function verifyFinalBuild(string $workspace): void
@@ -90,9 +133,9 @@ final class ProjectCompiler
    * @param non-empty-list<string> $arguments
    * @return array<string, mixed>
    */
-  private function execute(array $arguments, string $directory): array
+  private function execute(array $arguments, string $directory, int $timeoutSeconds = 120): array
   {
-    $result = $this->runner->run([PHP_BINARY, '-d', 'memory_limit=512M', $this->filename, ...$arguments], $directory);
+    $result = $this->runner->run([PHP_BINARY, '-d', 'memory_limit=512M', $this->filename, ...$arguments], $directory, $timeoutSeconds);
     if (!$result->successful) {
       throw new RuntimeException('++PHP ' . $arguments[0] . ' failed. ' . trim($result->stderr . "\n" . $result->stdout));
     }

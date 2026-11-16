@@ -3,6 +3,8 @@
 namespace Assegai\Console\Commands;
 
 use Assegai\Console\Api\WorkspaceApiBridge;
+use Assegai\Console\Core\ProjectCompiler;
+use Assegai\Console\Util\BrowserCommand;
 use Assegai\Console\Util\Config\ProjectConfig;
 use Assegai\Console\Util\Path;
 use Assegai\Console\WebComponents\HotReload\WebComponentHotReloadState;
@@ -13,7 +15,6 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\FormatterHelper;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 
 #[AsCommand(
@@ -33,6 +34,7 @@ class Serve extends Command
   {
     $this
       ->addOption('dev', null, InputOption::VALUE_NONE, 'Serve in development mode and run the Web Components watcher alongside the server.')
+      ->addOption('compiler', null, InputOption::VALUE_REQUIRED, 'Use this absolute ++PHP compiler script to supervise an explicit --dev session.')
       ->addOption('port', 'p', InputOption::VALUE_OPTIONAL, 'The port to serve the project on', null)
       ->addOption('host', 'H', InputOption::VALUE_OPTIONAL, 'The host to serve the project on', null)
       ->addOption('runtime', null, InputOption::VALUE_OPTIONAL, 'The HTTP runtime to serve with (php, openswoole)', null)
@@ -51,6 +53,15 @@ class Serve extends Command
     if (Command::SUCCESS !== $this->projectConfig->load()) {
       $output->writeln("<error>Failed to load the project configuration</error>");
       return Command::FAILURE;
+    }
+
+    $compiler = $input->getOption('compiler');
+    if ($compiler !== null) {
+      if (!is_string($compiler) || !$input->getOption('dev') || $input->getOption('https')) {
+        $output->writeln('<error>--compiler requires --dev and an HTTP development session.</error>');
+        return Command::FAILURE;
+      }
+      return $this->serveCompiledDevelopment($compiler, $root, $input, $output);
     }
 
     if (Command::SUCCESS !== $this->exportApiDocsIfConfigured($root, $output)) {
@@ -127,7 +138,8 @@ class Serve extends Command
         "",
       ], OutputInterface::VERBOSITY_VERBOSE);
 
-      if (false === passthru('sensible-browser ' . escapeshellarg("$scheme://$uri"), $resultCode)) {
+      $browser = BrowserCommand::forUri("$scheme://$uri");
+      if ($browser === null || false === passthru(implode(' ', array_map(escapeshellarg(...), $browser)), $resultCode)) {
         $output->writeln('');
         $output->writeln("<error>Failed to open the browser</error>");
         return Command::FAILURE;
@@ -162,6 +174,54 @@ class Serve extends Command
     return Command::SUCCESS;
   }
 
+  private function serveCompiledDevelopment(string $compiler, string $root, InputInterface $input, OutputInterface $output): int
+  {
+    $runtime = $this->resolveServeRuntime($input);
+    $host = $input->getOption('host') ?? $this->projectConfig?->get('development.server.host') ?? DEFAULT_DEV_SERVER_HOST;
+    $port = $input->getOption('port') ?? $this->projectConfig?->get('development.server.port') ?? DEFAULT_DEV_SERVER_PORT;
+    if ($runtime === null || !is_string($host) || !$this->isValidServeHost($host)
+      || (!is_int($port) && (!is_string($port) || !ctype_digit($port))) || (int) $port < 1 || (int) $port > 65535) {
+      $output->writeln('<error>Development serving requires a supported runtime, hostname or IP, and a port between 1 and 65535.</error>');
+      return Command::FAILURE;
+    }
+    $entrypoint = realpath(__DIR__ . '/../../bin/assegai');
+    if ($entrypoint === false) {
+      $output->writeln('<error>Cannot identify this Console installation.</error>');
+      return Command::FAILURE;
+    }
+    try {
+      $command = (new ProjectCompiler($compiler))->developmentCommand(
+        $root, $entrypoint, $runtime, $host, (int) $port,
+        (bool) ($input->getOption('open') ?: $this->projectConfig?->get('development.server.openBrowser', false)),
+      );
+      return $this->runCompilerSession($command, $root);
+    } catch (RuntimeException $error) {
+      $output->writeln('<error>' . $error->getMessage() . '</error>');
+      return Command::FAILURE;
+    }
+  }
+
+  /** @param non-empty-list<string> $command */
+  protected function runCompilerSession(array $command, string $workingDirectory): int
+  {
+    if (!function_exists('pcntl_exec')) {
+      throw new RuntimeException('This platform cannot hand foreground process ownership to the development engine.');
+    }
+    $previousDirectory = getcwd();
+    if (!chdir($workingDirectory)) {
+      throw new RuntimeException('Cannot enter the authored project directory.');
+    }
+    try {
+      $executable = array_shift($command);
+      pcntl_exec($executable, $command);
+      throw new RuntimeException('Cannot start the selected development engine.');
+    } finally {
+      if ($previousDirectory !== false) {
+        chdir($previousDirectory);
+      }
+    }
+  }
+
   protected function resolveProjectRoot(string $root): string
   {
     $root = trim($root);
@@ -185,14 +245,7 @@ class Serve extends Command
    */
   public function canOpenBrowser(): bool
   {
-    $output = new ConsoleOutput();
-
     if ($this->open === false) {
-      return false;
-    }
-
-    if (false === shell_exec("which sensible-browser")) {
-      $output->writeln("<error>Failed to find the sensible-browser command</error>", OutputInterface::VERBOSITY_VERBOSE);
       return false;
     }
 

@@ -27,8 +27,8 @@ final readonly class WebComponentGroup
     return Path::join($this->cacheDirectory, WebComponentConfig::MANIFEST_FILENAME);
   }
 
-  public function metafileFilename(): ?string
+  public function metafileFilename(): string
   {
-    return $this->name === null ? null : Path::join($this->cacheDirectory, 'esbuild-meta.json');
+    return Path::join($this->cacheDirectory, 'esbuild-meta.json');
   }
 }

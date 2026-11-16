@@ -3,6 +3,8 @@
 namespace Assegai\Console\Commands\Api;
 
 use Assegai\Console\Api\WorkspaceApiBridge;
+use Assegai\Console\Api\ApiFormat;
+use Assegai\Console\Core\ProjectCompiler;
 use Assegai\Console\Util\Inspector;
 use Assegai\Console\Util\Path;
 use RuntimeException;
@@ -24,13 +26,14 @@ class ApiExport extends Command
     $this
       ->addArgument('format', InputArgument::REQUIRED, 'The export format. Supported values: openapi, postman, typescript.')
       ->addOption('directory', 'd', InputOption::VALUE_REQUIRED, 'The workspace directory.', getcwd())
+      ->addOption('compiler', null, InputOption::VALUE_REQUIRED, 'Read the selected API export using this absolute ++PHP compiler script.')
       ->addOption('output', 'o', InputOption::VALUE_REQUIRED, 'The output filename.', null);
   }
 
   public function execute(InputInterface $input, OutputInterface $output): int
   {
     $workspace = Path::normalize((string) ($input->getOption('directory') ?: getcwd() ?: ''));
-    $format = strtolower(trim((string) $input->getArgument('format')));
+    $format = ApiFormat::tryFrom(strtolower(trim((string) $input->getArgument('format'))));
     $inspector = new Inspector($input, $output);
 
     if (!$inspector->isValidWorkspace($workspace)) {
@@ -38,31 +41,42 @@ class ApiExport extends Command
       return Command::FAILURE;
     }
 
-    if (!in_array($format, ['openapi', 'postman', 'typescript'], true)) {
+    if ($format === null) {
       $output->writeln('<error>Unsupported export format. Supported values: openapi, postman, typescript.</error>');
       return Command::FAILURE;
     }
 
     try {
-      $bridge = new WorkspaceApiBridge($workspace);
-      $document = $bridge->generateOpenApiDocument();
-      $payload = match ($format) {
-        'postman' => $bridge->generatePostmanCollection($document),
-        'typescript' => $bridge->generateTypeScriptClient($document),
-        default => $document,
-      };
+      $compiler = $input->getOption('compiler');
+      if ($compiler !== null) {
+        if (!is_string($compiler)) {
+          throw new RuntimeException('--compiler must identify an absolute compiler script.');
+        }
+        $encoded = (new ProjectCompiler($compiler))->selectedApiExport($workspace, $format)->contents;
+        if ($format === ApiFormat::OpenApi && $input->getOption('output') === null) {
+          $output->write($encoded, options: OutputInterface::OUTPUT_RAW);
+          return Command::SUCCESS;
+        }
+      } else {
+        $bridge = new WorkspaceApiBridge($workspace);
+        $document = $bridge->generateOpenApiDocument();
+        $payload = match ($format) {
+          ApiFormat::Postman => $bridge->generatePostmanCollection($document),
+          ApiFormat::TypeScript => $bridge->generateTypeScriptClient($document),
+          ApiFormat::OpenApi => $document,
+        };
+        $encoded = is_string($payload)
+          ? (str_ends_with($payload, PHP_EOL) ? $payload : $payload . PHP_EOL)
+          : json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL;
+      }
       $outputFile = $this->resolveOutputFile(
         $workspace,
-        (string) ($input->getOption('output') ?: $this->defaultOutputFor($format))
+        (string) ($input->getOption('output') ?: $format->defaultOutput())
       );
 
       if (!is_dir(dirname($outputFile)) && !mkdir(dirname($outputFile), 0775, true) && !is_dir(dirname($outputFile))) {
         throw new RuntimeException('Failed to create the output directory.');
       }
-
-      $encoded = is_string($payload)
-        ? (str_ends_with($payload, PHP_EOL) ? $payload : $payload . PHP_EOL)
-        : json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
 
       if (false === file_put_contents($outputFile, $encoded)) {
         throw new RuntimeException('Failed to write the exported API artifact.');
@@ -71,19 +85,10 @@ class ApiExport extends Command
       $output->writeln('<info>CREATE</info> ' . $outputFile);
 
       return Command::SUCCESS;
-    } catch (RuntimeException $exception) {
+    } catch (RuntimeException | \JsonException $exception) {
       $output->writeln('<error>' . $exception->getMessage() . '</error>');
       return Command::FAILURE;
     }
-  }
-
-  private function defaultOutputFor(string $format): string
-  {
-    return match ($format) {
-      'postman' => 'generated/assegai.postman.collection.json',
-      'typescript' => 'generated/assegai-api-client.ts',
-      default => 'generated/openapi.json',
-    };
   }
 
   private function resolveOutputFile(string $workspace, string $output): string

@@ -225,6 +225,31 @@ configuration. Creation succeeds after dependency installation, the complete
 first build, Composer lock/autoload refresh, and verification of the final build.
 Failures preserve the new workspace for inspection and do not report it ready.
 
+### API exports from a selected compiled application
+
+Use an explicitly selected compiler to read the verified API artifact attached
+to its selected application:
+
+```bash
+assegai api:export openapi --compiler=/absolute/path/to/ppphp
+assegai api:export postman --compiler=/absolute/path/to/ppphp
+assegai api:client typescript --compiler=/absolute/path/to/ppphp
+```
+
+The OpenAPI command writes the selected bytes to standard output by default.
+An explicit `--output` writes an export copy. Compiled exports preserve the
+standalone `generated/openapi.json` file, and reject invalid selection,
+readiness or artifact identities. These explicit compiled commands skip
+authored package-extension discovery and delegate selection ownership to the
+compiler.
+
+The internal `dev:plan` protocol remains version 1. It describes explicit
+startup paths, native launcher actions and optional component watching.
+Component success receipts identify output bytes. Complete frozen component
+input capture remains unavailable; these receipts do not establish its source
+and configuration read set. Full compiled watch/reload qualification remains
+separate from startup and selected API qualification.
+
 Database-aware commands also support MySQL, MariaDB, PostgreSQL, SQLite, and MSSQL where applicable.
 
 ## Web Component groups

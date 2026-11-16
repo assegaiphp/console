@@ -5,6 +5,7 @@ namespace Assegai\Console\Commands\WebComponents;
 use Assegai\Console\Util\Inspector;
 use Assegai\Console\Util\Path;
 use Assegai\Console\WebComponents\Builder\WebComponentBuilder;
+use Assegai\Console\WebComponents\Builder\WebComponentSuccessReceipt;
 use Assegai\Console\WebComponents\HotReload\WebComponentHotReloadState;
 use Assegai\Console\WebComponents\WebComponentGroup;
 use Assegai\Console\WebComponents\WebComponentConfig;
@@ -26,13 +27,16 @@ class WatchWebComponents extends Command
   /** @var array<int, WebComponentHotReloadState> */
   private array $hotReloadStates = [];
   private bool $watchActive = false;
+  private ?WebComponentSuccessReceipt $developmentReceipt = null;
 
   public function configure(): void
   {
     $this
       ->addOption('directory', 'd', InputOption::VALUE_REQUIRED, 'The workspace directory', getcwd())
       ->addOption('group', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Watch only these configured groups')
-      ->addOption('no-hot-reload', null, InputOption::VALUE_NONE, 'Disable browser hot reloading while watching.');
+      ->addOption('no-hot-reload', null, InputOption::VALUE_NONE, 'Disable browser hot reloading while watching.')
+      ->addOption('development-receipt', null, InputOption::VALUE_REQUIRED, 'Write complete build receipts for the development engine to this external JSON file.')
+      ->addOption('session-id', null, InputOption::VALUE_REQUIRED, 'The development engine session owning the receipt.');
   }
 
   public function execute(InputInterface $input, OutputInterface $output): int
@@ -47,8 +51,17 @@ class WatchWebComponents extends Command
 
     $builder = $this->createBuilder();
     try {
+      $this->developmentReceipt = null;
       $this->plan = $builder->prepare($workspace, $input->getOption('group'));
-    } catch (\InvalidArgumentException $exception) {
+      $receipt = $input->getOption('development-receipt');
+      $sessionId = $input->getOption('session-id');
+      if ($receipt !== null || $sessionId !== null) {
+        if (!is_string($receipt) || !is_string($sessionId) || !$input->getOption('no-hot-reload') || $input->getOption('group') !== []) {
+          throw new \InvalidArgumentException('Development receipts require --session-id, --no-hot-reload and all configured groups.');
+        }
+        $this->developmentReceipt = new WebComponentSuccessReceipt($workspace, $receipt, $sessionId, array_column($this->plan, 'group'));
+      }
+    } catch (\InvalidArgumentException | \RuntimeException $exception) {
       $output->writeln('<error>' . $exception->getMessage() . '</error>');
       return Command::FAILURE;
     }
@@ -118,7 +131,11 @@ class WatchWebComponents extends Command
         }
       }
       $versions = [];
-      $onTick = $states === [] ? null : static function (array $completed) use ($states, &$versions): void {
+      $receipt = $this->developmentReceipt;
+      $onTick = $states === [] && $receipt === null ? null : static function (array $completed) use ($states, &$versions, $receipt): void {
+        if ($receipt !== null && $completed !== []) {
+          $receipt->synchronize($completed);
+        }
         $versions = array_replace($versions, $completed);
         foreach ($states as $number => $state) {
           $version = $number === -1 && $versions !== [] ? sha1(serialize($versions)) : ($versions[$number] ?? null);

@@ -70,6 +70,18 @@ function deleteServeWorkspace(string $directory): void
   rmdir($directory);
 }
 
+/** @param array<string, mixed> $capabilities */
+function createDevelopmentCompilerFixture(string $workspace, array $capabilities = []): string
+{
+  $document = array_replace([
+    'formatVersion' => 1, 'kind' => 'development-capabilities', 'sessionProtocol' => 1,
+    'nativePlanProtocol' => 1, 'frameworks' => ['assegai'], 'runtimes' => ['php'], 'processTreeSupport' => true,
+  ], $capabilities);
+  $filename = $workspace . '/compiler.php';
+  file_put_contents($filename, '<?php if (array_slice($argv, 1) !== ["dev", "--capabilities", "--format=json"]) { exit(3); } echo ' . var_export(json_encode($document, JSON_THROW_ON_ERROR), true) . ';');
+  return $filename;
+}
+
 describe('Serve', function () {
   it('resolves a relative serve root before building the server command', function () {
     $workspace = createServeWorkspace();
@@ -641,4 +653,66 @@ describe('Serve', function () {
       deleteServeWorkspace($workspace);
     }
   });
+
+  it('hands explicit compiled development to one foreground engine before authored API export or native serving', function () {
+    if (!function_exists('pcntl_exec')) {
+      $this->markTestSkipped('POSIX foreground handoff fixture.');
+    }
+    $workspace = createServeWorkspace();
+    try {
+      $config = json_decode(file_get_contents($workspace . '/assegai.json'), true, flags: JSON_THROW_ON_ERROR);
+      $config['apiDocs']['exportOnServe'] = true;
+      file_put_contents($workspace . '/assegai.json', json_encode($config, JSON_THROW_ON_ERROR));
+      $compiler = createDevelopmentCompilerFixture($workspace);
+      $command = new class extends Serve {
+        public array $engineArguments = [];
+        protected function runCompilerSession(array $command, string $workingDirectory): int
+        {
+          $this->engineArguments = [$command, $workingDirectory];
+          return 17;
+        }
+        protected function writeOpenApiExport(string $root, string $outputFile, \Symfony\Component\Console\Output\OutputInterface $output): int
+        {
+          throw new RuntimeException('Authored API export must not run in compiled development.');
+        }
+        protected function runServeCommand(string $command, string $workingDirectory): int
+        {
+          throw new RuntimeException('A second server must not run.');
+        }
+      };
+      $tester = new CommandTester($command);
+      expect($tester->execute(['--root' => $workspace, '--dev' => true, '--compiler' => $compiler, '--open' => true]))->toBe(17);
+      expect($command->engineArguments[1])->toBe($workspace)
+        ->and($command->engineArguments[0])->toBe([
+          PHP_BINARY, $compiler, 'dev', '--framework=assegai', '--working-directory=' . $workspace,
+          '--console-entrypoint=' . realpath(__DIR__ . '/../../bin/assegai'), '--php=' . PHP_BINARY,
+          '--runtime=php', '--host=127.0.0.1', '--port=5050', '--open',
+        ])->and($tester->getDisplay())->not->toContain('listening');
+    } finally {
+      deleteServeWorkspace($workspace);
+    }
+  });
+
+  it('rejects unsupported compiler capabilities without starting a session', function () {
+    $workspace = createServeWorkspace();
+    try {
+      $compiler = createDevelopmentCompilerFixture($workspace, ['sessionProtocol' => 2]);
+      $tester = new CommandTester(new Serve());
+      expect($tester->execute(['--root' => $workspace, '--dev' => true, '--compiler' => $compiler]))->toBe(Command::FAILURE)
+        ->and($tester->getDisplay())->toContain('does not support the required Assegai development session protocol');
+    } finally {
+      deleteServeWorkspace($workspace);
+    }
+  });
+
+  it('requires an explicit HTTP development session for the compiler option', function (array $options) {
+    $workspace = createServeWorkspace();
+    try {
+      $tester = new CommandTester(new Serve());
+      expect($tester->execute(['--root' => $workspace, '--compiler' => '/not-started.php', ...$options]))->toBe(Command::FAILURE)
+        ->and($tester->getDisplay())->toContain('--compiler requires --dev');
+    } finally {
+      deleteServeWorkspace($workspace);
+    }
+  })->with([ [[]], [['--dev' => true, '--https' => true]] ]);
 });
