@@ -409,7 +409,7 @@ class Serve extends Command
   }
 
   /**
-   * @param array<string, mixed> $settings
+   * @param array<array-key, mixed> $settings
    */
   protected function validateOpenSwooleSettings(array $settings): ?string
   {
@@ -657,13 +657,13 @@ class Serve extends Command
 
   protected function resolveConsoleEntrypoint(): ?string
   {
-    $candidates = array_filter([
-      isset($_SERVER['argv'][0]) && is_string($_SERVER['argv'][0]) ? realpath($_SERVER['argv'][0]) ?: null : null,
-      realpath(__DIR__ . '/../../bin/assegai') ?: null,
-    ]);
+    $candidates = [
+      isset($_SERVER['argv'][0]) && is_string($_SERVER['argv'][0]) ? realpath($_SERVER['argv'][0]) : false,
+      realpath(__DIR__ . '/../../bin/assegai'),
+    ];
 
     foreach ($candidates as $candidate) {
-      if (is_string($candidate) && is_file($candidate)) {
+      if ($candidate !== false && is_file($candidate)) {
         return $candidate;
       }
     }

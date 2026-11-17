@@ -36,7 +36,7 @@ use Symfony\Component\Console\Input\ArgvInput;
 class ApplicationFactory
 {
   /**
-   * @param string[]|null $argv
+   * @param array<array-key, mixed>|null $argv
    */
   public static function create(
     ?string $workspace = null,
@@ -44,8 +44,8 @@ class ApplicationFactory
     ?CliVersionChecker $versionChecker = null,
   ): Application
   {
-    $versionChecker ??= CliVersionChecker::forRunningCli();
     $normalizedArgv = CliInputNormalizer::normalize($argv ?? ($_SERVER['argv'] ?? []));
+    $versionChecker ??= CliVersionChecker::forRunningCli();
     $application = new AssegaiApplication($versionChecker, $normalizedArgv);
     $application->addCommands(self::builtinCommands($versionChecker));
 
@@ -111,7 +111,7 @@ class ApplicationFactory
   }
 
   /**
-   * @param string[] $argv
+   * @param list<string> $argv
    */
   private static function resolveWorkspace(?string $workspace, array $argv): string
   {
@@ -122,10 +122,6 @@ class ApplicationFactory
     $fallback = Path::normalize(getcwd() ?: '.');
 
     foreach ($argv as $index => $argument) {
-      if (!is_string($argument)) {
-        continue;
-      }
-
       if (str_starts_with($argument, '--directory=')) {
         return Path::normalize(substr($argument, strlen('--directory=')));
       }

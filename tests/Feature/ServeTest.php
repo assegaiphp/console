@@ -97,6 +97,46 @@ function createCompiledServeOptions(string $workspace): array
 }
 
 describe('Serve', function () {
+  it('rejects numeric OpenSwoole settings keys', function () {
+    $command = new class extends Serve {
+      public function inspectSettings(array $settings): ?string
+      {
+        return $this->validateOpenSwooleSettings($settings);
+      }
+    };
+    expect($command->inspectSettings([0 => 'workerNum']))->toContain('Unsupported OpenSwoole setting [0]');
+  });
+
+  it('selects canonical console entrypoints from the raw program path', function () {
+    $workspace = createServeWorkspace();
+    $previous = $_SERVER['argv'];
+    try {
+      $_SERVER['argv'][0] = $workspace . '/public/../bootstrap.php';
+      $command = new class extends Serve {
+        public function entrypoint(): ?string { return $this->resolveConsoleEntrypoint(); }
+      };
+      expect($command->entrypoint())->toBe($workspace . '/bootstrap.php');
+    } finally {
+      $_SERVER['argv'] = $previous;
+      deleteServeWorkspace($workspace);
+    }
+  });
+
+  it('preserves native console entrypoint fallback for malformed or unavailable raw paths', function (mixed $value) {
+    $workspace = createServeWorkspace();
+    $previous = $_SERVER['argv'];
+    try {
+      $_SERVER['argv'][0] = $value === 'directory' ? $workspace . '/public' : $value;
+      $command = new class extends Serve {
+        public function entrypoint(): ?string { return $this->resolveConsoleEntrypoint(); }
+      };
+      expect($command->entrypoint())->toBe(realpath(__DIR__ . '/../../bin/assegai'));
+    } finally {
+      $_SERVER['argv'] = $previous;
+      deleteServeWorkspace($workspace);
+    }
+  })->with(['absent' => [null], 'integer' => [123], 'array' => [[]], 'missing' => ['/not/a/console/entrypoint'], 'directory' => ['directory']]);
+
   it('resolves a relative serve root before building the server command', function () {
     $workspace = createServeWorkspace();
     $previousWorkingDirectory = getcwd();
