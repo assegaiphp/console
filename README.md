@@ -306,11 +306,42 @@ receipt and guard absent higher-priority files around the query and at launch.
 Project Composer/XML/bootstrap bytes are preserved. Normal `assegai test` /
 `assegai t` continue their existing Composer behavior.
 
+### Compiled tests
+
+Select the compiler and test inputs explicitly:
+
+```bash
+assegai test --compiler=/absolute/path/to/ppphp \
+  --environment=/absolute/path/to/private-test-secrets/testing.env \
+  --composer=/absolute/path/to/composer.phar
+```
+
+`assegai t` supports the same options. `--root` selects the authored project
+instead of the current directory; `--config` forwards a saved compiler
+configuration path. Optional `--build-timeout` and `--test-timeout` accept whole
+seconds from 1 through 600. Omission retains the engine defaults of 240 and 30.
+These options require `--compiler`. No coverage, parallel or report arguments
+are forwarded.
+
+The environment file must be readable, private, independent and within one
+MiB, in a private directory outside authored code and installed dependencies.
+Composer must identify its existing readable PHP entrypoint. Paths must be
+canonical and contain no links. Console checks metadata without reading
+environment contents or changing permissions. The engine uses the saved
+framework profile and verifies that the selected PHP matches the CLI launch.
+
+The engine builds and verifies one private disposable application, runs its
+native Composer test recipe once, and disposes its own state and generations.
+It preserves native output and exit status after integrity and cleanup checks.
+Console delegates foreground ownership and skips authored package discovery;
+it does not bootstrap the project or run a second test command. Plain
+`assegai test` / `assegai t` retain their native Composer behavior.
+
 The shared test owner must authenticate the disposable copy, pin PHP through
 Composer and its children, provide separate startup/environment/state and a
 private Composer home, and verify code/private-input integrity after execution.
 The plan provides metadata; it does not implement that orchestration or promise
-process containment. No compiled test frontend or deployment command is implied.
+process containment. Deployment remains a separate application workflow.
 
 Database-aware commands also support MySQL, MariaDB, PostgreSQL, SQLite, and MSSQL where applicable.
 

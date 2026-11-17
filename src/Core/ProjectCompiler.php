@@ -74,6 +74,24 @@ final class ProjectCompiler
     return $command;
   }
 
+  /** @return non-empty-list<string> */
+  public function testCommand(CompiledTestOptions $options, string $consoleEntrypoint): array
+  {
+    $capabilities = $this->execute(['test', '--capabilities', '--format=json'], $options->paths->workspace, timeoutSeconds: 5);
+    if (count($capabilities) !== 7 || ($capabilities['formatVersion'] ?? null) !== 1
+      || ($capabilities['kind'] ?? null) !== 'framework-test-capabilities' || ($capabilities['testPlanProtocol'] ?? null) !== 2
+      || ($capabilities['disposableApplicationRequired'] ?? null) !== true || ($capabilities['explicitTestEnvironmentRequired'] ?? null) !== true
+      || !is_array($capabilities['frameworks'] ?? null) || !array_is_list($capabilities['frameworks'])
+      || !in_array('assegai', $capabilities['frameworks'], true)) {
+      throw new RuntimeException('The selected compiler does not support the required disposable Assegai test protocol.');
+    }
+    if (($capabilities['processTreeSupport'] ?? null) !== true || !function_exists('pcntl_exec')) {
+      throw new RuntimeException('Compiled tests require supported foreground process ownership on this platform.');
+    }
+    return [PHP_BINARY, $this->filename, 'test', '--framework=assegai', '--assegai-console=' . $consoleEntrypoint,
+      '--php=' . PHP_BINARY, '--working-directory=' . $options->paths->workspace, '--format=console', ...$options->arguments()];
+  }
+
   public function selectedApiExport(string $workspace, ApiFormat $format): SelectedApiExport
   {
     $entrypoint = realpath(__DIR__ . '/../../bin/assegai');

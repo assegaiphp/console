@@ -73,7 +73,7 @@ class ApplicationFactory
     try {
       $command = $application->find($name);
       return $command instanceof ReleaseCheck || $input->hasParameterOption('--compiler', onlyParams: true)
-        && ($command instanceof ApiExport || $command instanceof ApiClient || $command instanceof Serve || $command instanceof NewProject);
+        && ($command instanceof ApiExport || $command instanceof ApiClient || $command instanceof Serve || $command instanceof NewProject || $command instanceof Test);
     } catch (CommandNotFoundException) {
       return false;
     }

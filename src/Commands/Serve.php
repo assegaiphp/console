@@ -4,6 +4,7 @@ namespace Assegai\Console\Commands;
 
 use Assegai\Console\Api\WorkspaceApiBridge;
 use Assegai\Console\Core\CompiledDevelopmentOptions;
+use Assegai\Console\Core\ForegroundCompiler;
 use Assegai\Console\Core\ProjectCompiler;
 use Assegai\Console\Core\ServerRuntime;
 use Assegai\Console\Util\BrowserCommand;
@@ -230,22 +231,7 @@ class Serve extends Command
   /** @param non-empty-list<string> $command */
   protected function runCompilerSession(array $command, string $workingDirectory): int
   {
-    if (!function_exists('pcntl_exec')) {
-      throw new RuntimeException('This platform cannot hand foreground process ownership to the development engine.');
-    }
-    $previousDirectory = getcwd();
-    if (!chdir($workingDirectory)) {
-      throw new RuntimeException('Cannot enter the authored project directory.');
-    }
-    try {
-      $executable = array_shift($command);
-      pcntl_exec($executable, $command);
-      throw new RuntimeException('Cannot start the selected development engine.');
-    } finally {
-      if ($previousDirectory !== false) {
-        chdir($previousDirectory);
-      }
-    }
+    return ForegroundCompiler::run($command, $workingDirectory);
   }
 
   protected function resolveProjectRoot(string $root): string
