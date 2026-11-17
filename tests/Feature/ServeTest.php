@@ -1,6 +1,7 @@
 <?php
 
 use Assegai\Console\Commands\Serve;
+use Assegai\Console\Util\ProcessRunner;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -59,7 +60,7 @@ function deleteServeWorkspace(string $directory): void
   );
 
   foreach ($items as $item) {
-    if ($item->isDir()) {
+    if ($item->isDir() && !$item->isLink()) {
       rmdir($item->getPathname());
       continue;
     }
@@ -76,10 +77,23 @@ function createDevelopmentCompilerFixture(string $workspace, array $capabilities
   $document = array_replace([
     'formatVersion' => 1, 'kind' => 'development-capabilities', 'sessionProtocol' => 1,
     'nativePlanProtocol' => 1, 'frameworks' => ['assegai'], 'runtimes' => ['php'], 'processTreeSupport' => true,
+    'explicitRuntimePathsRequired' => true,
   ], $capabilities);
   $filename = $workspace . '/compiler.php';
-  file_put_contents($filename, '<?php if (array_slice($argv, 1) !== ["dev", "--capabilities", "--format=json"]) { exit(3); } echo ' . var_export(json_encode($document, JSON_THROW_ON_ERROR), true) . ';');
+  file_put_contents($filename, '<?php if (array_slice($argv, 1) !== ["dev", "--capabilities", "--format=json"]) { exit(3); } file_put_contents(__DIR__ . "/engine-query.txt", "queried"); echo ' . var_export(json_encode($document, JSON_THROW_ON_ERROR), true) . ';');
   return $filename;
+}
+
+/** @return array<string, string> */
+function createCompiledServeOptions(string $workspace): array
+{
+  $owner = $workspace . '.runtime';
+  foreach (['', '/state', '/secrets', '/generations'] as $relative) mkdir($owner . $relative, 0700);
+  file_put_contents($owner . '/secrets/test.env', 'APP_SECRET_KEY=not-for-command-output');
+  chmod($owner . '/secrets/test.env', 0600);
+  file_put_contents($owner . '/composer.php', '<?php throw new RuntimeException("Composer must not execute in native forwarding fixtures.");');
+  return ['--state' => $owner . '/state', '--environment' => $owner . '/secrets/test.env',
+    '--composer' => $owner . '/composer.php', '--generation-parent' => $owner . '/generations'];
 }
 
 describe('Serve', function () {
@@ -654,7 +668,7 @@ describe('Serve', function () {
     }
   });
 
-  it('hands explicit compiled development to one foreground engine before authored API export or native serving', function () {
+  it('hands explicit compiled development to one foreground engine before authored API export or native serving', function (?string $timeout) {
     if (!function_exists('pcntl_exec')) {
       $this->markTestSkipped('POSIX foreground handoff fixture.');
     }
@@ -664,6 +678,8 @@ describe('Serve', function () {
       $config['apiDocs']['exportOnServe'] = true;
       file_put_contents($workspace . '/assegai.json', json_encode($config, JSON_THROW_ON_ERROR));
       $compiler = createDevelopmentCompilerFixture($workspace);
+      $options = createCompiledServeOptions($workspace);
+      if ($timeout !== null) $options['--build-timeout'] = $timeout;
       $command = new class extends Serve {
         public array $engineArguments = [];
         protected function runCompilerSession(array $command, string $workingDirectory): int
@@ -681,29 +697,155 @@ describe('Serve', function () {
         }
       };
       $tester = new CommandTester($command);
-      expect($tester->execute(['--root' => $workspace, '--dev' => true, '--compiler' => $compiler, '--open' => true]))->toBe(17);
+      expect($tester->execute(['--root' => $workspace, '--dev' => true, '--compiler' => $compiler, '--open' => true, ...$options]))->toBe(17);
       expect($command->engineArguments[1])->toBe($workspace)
         ->and($command->engineArguments[0])->toBe([
           PHP_BINARY, $compiler, 'dev', '--framework=assegai', '--working-directory=' . $workspace,
           '--console-entrypoint=' . realpath(__DIR__ . '/../../bin/assegai'), '--php=' . PHP_BINARY,
-          '--runtime=php', '--host=127.0.0.1', '--port=5050', '--open',
+          '--runtime=php', '--host=127.0.0.1', '--port=5050',
+          ...array_map(static fn(string $key, string $value): string => $key . '=' . $value, array_keys($options), array_values($options)), '--open',
         ])->and($tester->getDisplay())->not->toContain('listening');
     } finally {
       deleteServeWorkspace($workspace);
+      deleteServeWorkspace($workspace . '.runtime');
     }
-  });
+  })->with([null, '75']);
 
-  it('rejects unsupported compiler capabilities without starting a session', function () {
+  it('rejects unsupported compiler capabilities without starting a session', function (array $capabilities) {
     $workspace = createServeWorkspace();
     try {
-      $compiler = createDevelopmentCompilerFixture($workspace, ['sessionProtocol' => 2]);
+      $compiler = createDevelopmentCompilerFixture($workspace, $capabilities);
+      $options = createCompiledServeOptions($workspace);
       $tester = new CommandTester(new Serve());
-      expect($tester->execute(['--root' => $workspace, '--dev' => true, '--compiler' => $compiler]))->toBe(Command::FAILURE)
+      expect($tester->execute(['--root' => $workspace, '--dev' => true, '--compiler' => $compiler, ...$options]))->toBe(Command::FAILURE)
         ->and($tester->getDisplay())->toContain('does not support the required Assegai development session protocol');
     } finally {
       deleteServeWorkspace($workspace);
+      deleteServeWorkspace($workspace . '.runtime');
+    }
+  })->with([
+    'session protocol' => [['sessionProtocol' => 2]],
+    'native plan protocol' => [['nativePlanProtocol' => 2]],
+    'explicit paths' => [['explicitRuntimePathsRequired' => false]],
+  ]);
+
+  it('rejects invalid compiled development options before querying the engine', function (string $invalid) {
+    $workspace = createServeWorkspace();
+    try {
+      $compiler = createDevelopmentCompilerFixture($workspace);
+      $options = createCompiledServeOptions($workspace);
+      switch ($invalid) {
+        case 'missing': unset($options['--state']); break;
+        case 'relative': $options['--state'] = 'state'; break;
+        case 'missing directory': $options['--state'] .= '/missing'; break;
+        case 'file role': $options['--environment'] = dirname($options['--environment']); break;
+        case 'public environment': chmod($options['--environment'], 0644); break;
+        case 'public secrets': chmod(dirname($options['--environment']), 0755); break;
+        case 'public generations': chmod($options['--generation-parent'], 0755); break;
+        case 'hardlinked environment': link($options['--environment'], $workspace . '.runtime/alias.env'); break;
+        case 'symlink':
+          symlink($options['--state'], $workspace . '.runtime/state-link');
+          $options['--state'] = $workspace . '.runtime/state-link';
+          break;
+        case 'authored overlap': $options['--state'] = $workspace; break;
+        case 'storage overlap': $options['--generation-parent'] = $options['--state']; break;
+        case 'custom vendor overlap':
+          file_put_contents($workspace . '/composer.json', json_encode(['config' => ['vendor-dir' => $options['--state']]], JSON_THROW_ON_ERROR));
+          break;
+        default: $options['--build-timeout'] = $invalid;
+      }
+      $tester = new CommandTester(new Serve());
+      expect($tester->execute(['--root' => $workspace, '--dev' => true, '--compiler' => $compiler, ...$options]))->toBe(Command::FAILURE)
+        ->and(is_file($workspace . '/engine-query.txt'))->toBeFalse()
+        ->and($tester->getDisplay())->not->toContain('APP_SECRET_KEY')
+        ->and(is_dir($workspace . '/.ppphp'))->toBeFalse();
+    } finally {
+      deleteServeWorkspace($workspace);
+      deleteServeWorkspace($workspace . '.runtime');
+    }
+  })->with(['missing', 'relative', 'missing directory', 'file role', 'public environment', 'public secrets',
+    'public generations', 'hardlinked environment', 'symlink', 'authored overlap', 'storage overlap',
+    'custom vendor overlap', '0', '601', '-1', '1.5', 'abc', '0001']);
+
+  it('requires compiler selection for each compiler-only option', function (string $option) {
+    $tester = new CommandTester(new Serve());
+    expect($tester->execute([$option => '/unused']))->toBe(Command::FAILURE)
+      ->and($tester->getDisplay())->toContain($option . ' requires --compiler');
+  })->with(['--state', '--environment', '--composer', '--generation-parent', '--build-timeout']);
+
+  it('preserves configured browser intent and the legacy runtime alias for compiled development', function () {
+    $workspace = createServeWorkspace();
+    try {
+      $options = createCompiledServeOptions($workspace);
+      $compiler = createDevelopmentCompilerFixture($workspace, ['runtimes' => ['openswoole']]);
+      $config = json_decode(file_get_contents($workspace . '/assegai.json'), true, flags: JSON_THROW_ON_ERROR);
+      $config['development']['server']['openBrowser'] = true;
+      file_put_contents($workspace . '/assegai.json', json_encode($config, JSON_THROW_ON_ERROR));
+      $command = new class extends Serve {
+        public array $engineArguments = [];
+        protected function runCompilerSession(array $command, string $workingDirectory): int
+        {
+          $this->engineArguments = $command;
+          return 0;
+        }
+        protected function validateRuntimeAvailability(string $runtime): ?string
+        {
+          throw new RuntimeException('The engine owns runtime availability.');
+        }
+      };
+      expect((new CommandTester($command))->execute(['--root' => $workspace, '--dev' => true,
+        '--compiler' => $compiler, '--runtime' => ' SWOOLE ', ...$options]))->toBe(Command::SUCCESS)
+        ->and($command->engineArguments)->toContain('--runtime=openswoole', '--open');
+    } finally {
+      deleteServeWorkspace($workspace);
+      deleteServeWorkspace($workspace . '.runtime');
     }
   });
+
+  it('hands the real prototype to the engine without authored autoload or a first build', function (bool $brokenAutoload) {
+    if (!function_exists('pcntl_exec')) $this->markTestSkipped('POSIX foreground handoff fixture.');
+    $workspace = createServeWorkspace();
+    try {
+      $prototype = dirname(__DIR__, 2) . '/templates';
+      $hashes = [];
+      foreach (['assegai.json', 'composer.json', 'app.php', 'bootstrap.php', 'index.php',
+        'src/AppModule.php', 'src/AppController.php', 'src/AppService.php'] as $relative) {
+        if (!is_dir(dirname($workspace . '/' . $relative))) mkdir(dirname($workspace . '/' . $relative), 0755, true);
+        copy($prototype . '/' . $relative, $workspace . '/' . $relative);
+        $hashes[$relative] = hash_file('sha256', $workspace . '/' . $relative);
+      }
+      if ($brokenAutoload) {
+        mkdir($workspace . '/vendor');
+        file_put_contents($workspace . '/vendor/autoload.php', '<?php throw new RuntimeException("Authored autoload executed.");');
+        $hashes['vendor/autoload.php'] = hash_file('sha256', $workspace . '/vendor/autoload.php');
+      }
+      $options = createCompiledServeOptions($workspace);
+      $privateHash = hash_file('sha256', $options['--environment']);
+      $compiler = createDevelopmentCompilerFixture($workspace);
+      // A protocol receiver only. No application, framework, build or server is substituted.
+      file_put_contents($compiler, str_replace('<?php ', '<?php if (($argv[2] ?? null) !== "--capabilities") { echo json_encode(["argv" => $argv, "cwd" => getcwd(), "php" => PHP_BINARY]); exit(17); } ', file_get_contents($compiler)));
+      $arguments = array_map(static fn(string $key, string $value): string => $key . '=' . $value, array_keys($options), array_values($options));
+      $entrypoint = realpath(dirname(__DIR__, 2) . '/bin/assegai');
+      $environment = getenv();
+      $environment['ASSEGAI_NO_UPDATE_CHECK'] = '1';
+      $result = (new ProcessRunner())->run([PHP_BINARY, '-d', 'memory_limit=128M', $entrypoint,
+        'serve', '--dev', '--compiler=' . $compiler, ...$arguments], $workspace, 5, 65536, $environment);
+      expect($result->status)->toBe(17)->and($result->stderr)->toBe('');
+      $received = json_decode($result->stdout, true, flags: JSON_THROW_ON_ERROR);
+      expect($received['cwd'])->toBe($workspace)->and($received['php'])->toBe(PHP_BINARY)
+        ->and($received['argv'])->toBe([$compiler, 'dev', '--framework=assegai', '--working-directory=' . $workspace,
+          '--console-entrypoint=' . $entrypoint, '--php=' . PHP_BINARY, '--runtime=php', '--host=localhost', '--port=5000', ...$arguments])
+        ->and(is_dir($workspace . '/.ppphp'))->toBeFalse()
+        ->and(is_dir($workspace . '/generated'))->toBeFalse()
+        ->and(is_dir($workspace . '/public/.assegai'))->toBeFalse()
+        ->and(hash_file('sha256', $options['--environment']))->toBe($privateHash)
+        ->and($result->stdout)->not->toContain('APP_SECRET_KEY');
+      foreach ($hashes as $relative => $hash) expect(hash_file('sha256', $workspace . '/' . $relative))->toBe($hash);
+    } finally {
+      deleteServeWorkspace($workspace);
+      deleteServeWorkspace($workspace . '.runtime');
+    }
+  })->with(['fresh' => false, 'broken authored autoload' => true]);
 
   it('requires an explicit HTTP development session for the compiler option', function (array $options) {
     $workspace = createServeWorkspace();

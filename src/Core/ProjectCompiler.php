@@ -49,13 +49,15 @@ final class ProjectCompiler
   }
 
   /** @return non-empty-list<string> */
-  public function developmentCommand(string $workspace, string $consoleEntrypoint, string $runtime, string $host, int $port, bool $open = false): array
+  public function developmentCommand(CompiledDevelopmentOptions $options, string $consoleEntrypoint, ServerRuntime $runtime, string $host, int $port, bool $open = false): array
   {
+    $workspace = $options->workspace;
     $capabilities = $this->execute(['dev', '--capabilities', '--format=json'], $workspace, timeoutSeconds: 5);
     if (($capabilities['formatVersion'] ?? null) !== 1 || ($capabilities['kind'] ?? null) !== 'development-capabilities'
       || ($capabilities['sessionProtocol'] ?? null) !== 1 || ($capabilities['nativePlanProtocol'] ?? null) !== 1
+      || ($capabilities['explicitRuntimePathsRequired'] ?? null) !== true
       || !is_array($capabilities['frameworks'] ?? null) || !in_array('assegai', $capabilities['frameworks'], true)
-      || !is_array($capabilities['runtimes'] ?? null) || !in_array($runtime, $capabilities['runtimes'], true)) {
+      || !is_array($capabilities['runtimes'] ?? null) || !in_array($runtime->value, $capabilities['runtimes'], true)) {
       throw new RuntimeException('The selected compiler does not support the required Assegai development session protocol and runtime.');
     }
     if (($capabilities['processTreeSupport'] ?? null) !== true || !function_exists('pcntl_exec')) {
@@ -63,8 +65,8 @@ final class ProjectCompiler
     }
     $command = [
       PHP_BINARY, $this->filename, 'dev', '--framework=assegai', '--working-directory=' . $workspace,
-      '--console-entrypoint=' . $consoleEntrypoint, '--php=' . PHP_BINARY, '--runtime=' . $runtime,
-      '--host=' . $host, '--port=' . $port,
+      '--console-entrypoint=' . $consoleEntrypoint, '--php=' . PHP_BINARY, '--runtime=' . $runtime->value,
+      '--host=' . $host, '--port=' . $port, ...$options->arguments(),
     ];
     if ($open) {
       $command[] = '--open';

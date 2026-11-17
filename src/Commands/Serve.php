@@ -3,7 +3,9 @@
 namespace Assegai\Console\Commands;
 
 use Assegai\Console\Api\WorkspaceApiBridge;
+use Assegai\Console\Core\CompiledDevelopmentOptions;
 use Assegai\Console\Core\ProjectCompiler;
+use Assegai\Console\Core\ServerRuntime;
 use Assegai\Console\Util\BrowserCommand;
 use Assegai\Console\Util\Config\ProjectConfig;
 use Assegai\Console\Util\Path;
@@ -24,7 +26,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 ]
 class Serve extends Command
 {
-  private const array SUPPORTED_RUNTIMES = ['php', 'openswoole', 'swoole'];
   private const array EXPECTED_SHUTDOWN_EXIT_CODES = [Command::SUCCESS, 130, 143];
 
   protected ?ProjectConfig $projectConfig = null;
@@ -35,6 +36,11 @@ class Serve extends Command
     $this
       ->addOption('dev', null, InputOption::VALUE_NONE, 'Serve in development mode and run the Web Components watcher alongside the server.')
       ->addOption('compiler', null, InputOption::VALUE_REQUIRED, 'Use this absolute ++PHP compiler script to supervise an explicit --dev session.')
+      ->addOption('state', null, InputOption::VALUE_REQUIRED, 'Existing external mutable state directory for --compiler.')
+      ->addOption('environment', null, InputOption::VALUE_REQUIRED, 'Existing private external environment file for --compiler.')
+      ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Installed Composer PHP entrypoint for --compiler.')
+      ->addOption('generation-parent', null, InputOption::VALUE_REQUIRED, 'Existing private external worker workspace parent for --compiler.')
+      ->addOption('build-timeout', null, InputOption::VALUE_REQUIRED, 'Optional compiler candidate limit from 1 to 600 seconds; otherwise use the engine default.')
       ->addOption('port', 'p', InputOption::VALUE_OPTIONAL, 'The port to serve the project on', null)
       ->addOption('host', 'H', InputOption::VALUE_OPTIONAL, 'The host to serve the project on', null)
       ->addOption('runtime', null, InputOption::VALUE_OPTIONAL, 'The HTTP runtime to serve with (php, openswoole)', null)
@@ -45,6 +51,17 @@ class Serve extends Command
 
   public function execute(InputInterface $input, OutputInterface $output): int
   {
+    $compiler = $input->getOption('compiler');
+    if ($compiler !== null && (!is_string($compiler) || !$input->getOption('dev') || $input->getOption('https'))) {
+      $output->writeln('<error>--compiler requires --dev and an HTTP development session.</error>');
+      return Command::FAILURE;
+    }
+    foreach (['state', 'environment', 'composer', 'generation-parent', 'build-timeout'] as $option) {
+      if ($compiler === null && $input->getOption($option) !== null) {
+        $output->writeln('<error>--' . $option . ' requires --compiler and an explicit --dev session.</error>');
+        return Command::FAILURE;
+      }
+    }
     $formatter = $this->getFormatterHelper();
     $root = $this->resolveProjectRoot((string) ($input->getOption('root') ?? (getcwd() ?: '')));
 
@@ -55,12 +72,7 @@ class Serve extends Command
       return Command::FAILURE;
     }
 
-    $compiler = $input->getOption('compiler');
     if ($compiler !== null) {
-      if (!is_string($compiler) || !$input->getOption('dev') || $input->getOption('https')) {
-        $output->writeln('<error>--compiler requires --dev and an HTTP development session.</error>');
-        return Command::FAILURE;
-      }
       return $this->serveCompiledDevelopment($compiler, $root, $input, $output);
     }
 
@@ -176,7 +188,7 @@ class Serve extends Command
 
   private function serveCompiledDevelopment(string $compiler, string $root, InputInterface $input, OutputInterface $output): int
   {
-    $runtime = $this->resolveServeRuntime($input);
+    $runtime = ServerRuntime::tryFrom($this->resolveServeRuntime($input) ?? '');
     $host = $input->getOption('host') ?? $this->projectConfig?->get('development.server.host') ?? DEFAULT_DEV_SERVER_HOST;
     $port = $input->getOption('port') ?? $this->projectConfig?->get('development.server.port') ?? DEFAULT_DEV_SERVER_PORT;
     if ($runtime === null || !is_string($host) || !$this->isValidServeHost($host)
@@ -190,8 +202,22 @@ class Serve extends Command
       return Command::FAILURE;
     }
     try {
+      $paths = [];
+      foreach (['state', 'environment', 'composer', 'generation-parent'] as $option) {
+        $path = $input->getOption($option);
+        if (!is_string($path) || $path === '') {
+          throw new RuntimeException('--compiler requires explicit --state, --environment, --composer and --generation-parent paths.');
+        }
+        $paths[$option] = $path;
+      }
+      $timeout = $input->getOption('build-timeout');
+      if ($timeout !== null && (!is_string($timeout) || !ctype_digit($timeout) || strlen($timeout) > 3 || (int) $timeout < 1 || (int) $timeout > 600)) {
+        throw new RuntimeException('--build-timeout must be a whole number from 1 to 600 seconds.');
+      }
+      $options = new CompiledDevelopmentOptions($root, $paths['state'], $paths['environment'], $paths['composer'],
+        $paths['generation-parent'], $timeout === null ? null : (int) $timeout);
       $command = (new ProjectCompiler($compiler))->developmentCommand(
-        $root, $entrypoint, $runtime, $host, (int) $port,
+        $options, $entrypoint, $runtime, $host, (int) $port,
         (bool) ($input->getOption('open') ?: $this->projectConfig?->get('development.server.openBrowser', false)),
       );
       return $this->runCompilerSession($command, $root);
@@ -345,11 +371,7 @@ class Serve extends Command
       $runtime = 'php';
     }
 
-    if (!in_array($runtime, self::SUPPORTED_RUNTIMES, true)) {
-      return null;
-    }
-
-    return $runtime === 'swoole' ? 'openswoole' : $runtime;
+    return ServerRuntime::tryFrom($runtime === 'swoole' ? 'openswoole' : $runtime)?->value;
   }
 
   protected function validateRuntimeAvailability(string $runtime): ?string

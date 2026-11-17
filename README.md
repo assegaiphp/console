@@ -243,6 +243,35 @@ readiness or artifact identities. These explicit compiled commands skip
 authored package-extension discovery and delegate selection ownership to the
 compiler.
 
+### Compiled development
+
+Select the local compiler and all runtime locations explicitly:
+
+```bash
+assegai serve --dev --compiler=/absolute/path/to/ppphp \
+  --state=/absolute/path/to/state \
+  --environment=/absolute/path/to/private-secrets/development.env \
+  --composer=/absolute/path/to/composer.phar \
+  --generation-parent=/absolute/path/to/private-generations
+```
+
+All paths must already exist and be canonical absolute paths without links.
+State, the environment file's directory, worker generations and authored code
+must be disjoint, including any external Composer vendor directory. The
+environment file and its directory, and the generation directory, must be
+private. Console checks these locations without reading environment contents or
+changing permissions. Composer must identify its readable PHP entrypoint.
+`--build-timeout=240` optionally sets a candidate limit from 1 to 600 seconds;
+omitting it retains the engine's default.
+
+Console forwards the selected PHP, runtime, host, port and browser intent to the
+engine's foreground session. `--open` and `development.server.openBrowser` retain
+that intent. The engine owns building, runtime validation, worker generations,
+watching and browser launch. The compiler path requires `--dev` and HTTP;
+compiler-only options cannot be used with native serving. Project autoload,
+startup, API exports and native watchers are not run before the handoff, so a
+first build or broken authored autoload does not prevent engine selection.
+
 The internal `dev:plan` protocol remains version 1. It describes explicit
 startup paths, native launcher actions and optional component watching.
 Component success receipts identify output bytes. Complete frozen component
