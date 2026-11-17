@@ -250,6 +250,31 @@ input capture remains unavailable; these receipts do not establish its source
 and configuration read set. Full compiled watch/reload qualification remains
 separate from startup and selected API qualification.
 
+The internal `test:plan` metadata query describes the project Composer test
+command for an independently prepared disposable application. It takes explicit
+`--runtime-root`, `--php`, `--composer`, `--console-entrypoint` and `--format=json`
+options. Its version 1 response contains `command` (`argv`, `workingDirectory`),
+`mutableCachePaths` and `inputHashes`. Hashes are lowercase SHA-256 hex strings.
+Planning runs before application/Console autoload and update checking, and never
+executes Composer, a test bootstrap or the application.
+
+Version 1 supports a literal configured `bin-dir/pest` or `bin-dir/phpunit`
+Composer test script, optionally prefixed by `@php`, using Pest 4 / PHPUnit 12.
+Custom script chains, runner arguments, shell syntax, report outputs,
+startup/process overrides in XML and unqualified cache layouts fail explicitly.
+Project Composer/XML/bootstrap bytes are preserved.
+Cache paths must be new and contained; existing source, metadata, controls,
+cache files and linked/external ownership cannot become mutable exclusions.
+Pest's package cache directory retains its sealed controls; only new native
+result/coverage paths are declared. Normal `assegai test` / `assegai t` continue
+their existing Composer behavior.
+
+The shared test owner must authenticate the disposable copy, pin PHP through
+Composer and its children, provide separate startup/environment/state and a
+private Composer home, and verify code/private-input integrity after execution.
+The plan provides metadata; it does not implement that orchestration or promise
+process containment. No compiled test frontend or deployment command is implied.
+
 Database-aware commands also support MySQL, MariaDB, PostgreSQL, SQLite, and MSSQL where applicable.
 
 ## Web Component groups
