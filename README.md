@@ -282,21 +282,29 @@ separate from startup and selected API qualification.
 The internal `test:plan` metadata query describes the project Composer test
 command for an independently prepared disposable application. It takes explicit
 `--runtime-root`, `--php`, `--composer`, `--console-entrypoint` and `--format=json`
-options. Its version 1 response contains `command` (`argv`, `workingDirectory`),
-`mutableCachePaths` and `inputHashes`. Hashes are lowercase SHA-256 hex strings.
+options. Its version 2 response contains `command` (`argv`, `workingDirectory`),
+`runner` and `inputHashes`, alongside `formatVersion`, `kind` and `framework`.
+`runner` contains `tool` (`pest` or `phpunit`), its absolute `entrypoint`, selected
+XML `configuration` and native `protectedPaths`. Hashes are lowercase SHA-256 hex strings.
 Planning runs before application/Console autoload and update checking, and never
 executes Composer, a test bootstrap or the application.
 
-Version 1 supports a literal configured `bin-dir/pest` or `bin-dir/phpunit`
-Composer test script, optionally prefixed by `@php`, using Pest 4 / PHPUnit 12.
-Custom script chains, runner arguments, shell syntax, report outputs,
-startup/process overrides in XML and unqualified cache layouts fail explicitly.
-Project Composer/XML/bootstrap bytes are preserved.
-Cache paths must be new and contained; existing source, metadata, controls,
-cache files and linked/external ownership cannot become mutable exclusions.
-Pest's package cache directory retains its sealed controls; only new native
-result/coverage paths are declared. Normal `assegai test` / `assegai t` continue
-their existing Composer behavior.
+The native descriptor supports a literal configured `bin-dir/pest` or
+`bin-dir/phpunit` Composer test script, optionally prefixed by `@php`.
+Custom script chains, runner arguments and shell syntax fail explicitly.
+Configuration selection follows PHPUnit's default order: `phpunit.xml`,
+`phpunit.dist.xml`, then `phpunit.xml.dist`. Native source ownership includes
+the configured `sourceRoot`, even when absent. The query rechecks file hashes
+and configuration selection, including absent project/configuration files.
+
+Version 2 removes Console's XML parsing, installed runner-version validation
+and mutable-cache declarations. The shared engine must apply its common
+PHPUnit/Pest policy to the pinned runner/configuration before executing tests.
+A successful descriptor query alone does not authorize execution or cache
+exclusions. The engine must authenticate selection against its application
+receipt and guard absent higher-priority files around the query and at launch.
+Project Composer/XML/bootstrap bytes are preserved. Normal `assegai test` /
+`assegai t` continue their existing Composer behavior.
 
 The shared test owner must authenticate the disposable copy, pin PHP through
 Composer and its children, provide separate startup/environment/state and a
