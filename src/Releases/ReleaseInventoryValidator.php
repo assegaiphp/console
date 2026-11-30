@@ -121,6 +121,11 @@ final class ReleaseInventoryValidator
       if ($purpose === ReleasePurpose::CurrentTrain && array_key_exists('version', $manifest) && !self::versionsMatch($manifest['version'], $inventory->packages[$name]['version'])) {
         $issues[] = self::issue('manifest-version', 'version', 'An explicit manifest version must match the reviewed target version.');
       }
+      $moduleLine = $inventory->packageReleaseLines[$name];
+      if ($purpose === ReleasePurpose::ModuleRelease && array_key_exists('version', $manifest)
+        && !self::isStablePatchOnLine($manifest['version'], $moduleLine)) {
+        $issues[] = self::issue('manifest-version', 'version', 'An explicit manifest version must be a stable version on the module release line.');
+      }
       if ($reference !== null) {
         if (strlen($reference) > 1024 || preg_match('~\Arefs/(?:heads|tags|pull)/[A-Za-z0-9][A-Za-z0-9._/-]*\z~', $reference) !== 1) {
           throw new RuntimeException('Reference checks require the actual full Git ref.');
@@ -135,6 +140,13 @@ final class ReleaseInventoryValidator
         }
         if ($purpose === ReleasePurpose::CurrentTrain && $version !== null && !self::versionsMatch($version, $inventory->packages[$name]['version'])) {
           $issues[] = self::issue('release-reference', 'reference', 'The actual release branch or version tag must match this module’s reviewed planned version.');
+        }
+        if ($purpose === ReleasePurpose::ModuleRelease && $version !== null) {
+          if (!self::isStablePatchOnLine($version, $moduleLine)) {
+            $issues[] = self::issue('release-reference', 'reference', 'The actual release branch or tag must identify a stable version on the module release line.');
+          } elseif (array_key_exists('version', $manifest) && !self::versionsMatch($manifest['version'], $version)) {
+            $issues[] = self::issue('manifest-version', 'version', 'An explicit manifest version must agree with the release branch or tag.');
+          }
         }
       }
       foreach (['require', 'require-dev'] as $section) {
@@ -166,9 +178,10 @@ final class ReleaseInventoryValidator
     } catch (RuntimeException | JsonException $error) {
       $issues[] = self::issue('invalid-input', 'inputs', $error->getMessage());
     }
-    $status = $purpose === ReleasePurpose::CurrentTrain ? 'passed' : ($evidencePath === null ? 'observed' : 'compatible');
+    $structural = $purpose !== ReleasePurpose::PublishedCompatibility;
+    $status = $structural ? 'passed' : ($evidencePath === null ? 'observed' : 'compatible');
     return ['schema' => 2, 'kind' => 'package-policy', 'purpose' => $purpose->value,
-      'qualification' => $evidencePath !== null ? 'consumer-support' : ($purpose === ReleasePurpose::CurrentTrain ? 'structural' : 'observation'),
+      'qualification' => $evidencePath !== null ? 'consumer-support' : ($structural ? 'structural' : 'observation'),
       'releaseReady' => false, 'status' => $issues === [] ? $status : 'blocked', 'package' => $name, 'reference' => $reference,
       'inventorySha256' => $inventoryHash, 'canonicalModulesSha256' => $modulesHash, 'manifestSha256' => $manifestHash, 'issues' => $issues];
   }
@@ -412,6 +425,12 @@ final class ReleaseInventoryValidator
     } catch (\UnexpectedValueException | \InvalidArgumentException $error) {
       return ['Composer could not validate the requirement or envelope: ' . $error->getMessage()];
     }
+  }
+
+  private static function isStablePatchOnLine(mixed $version, string $line): bool
+  {
+    return is_string($version)
+      && preg_match('/\Av?' . preg_quote($line, '/') . '\.(?:0|[1-9][0-9]{0,8})\z/', $version) === 1;
   }
 
   public static function versionAllowed(mixed $version, string $constraint): bool
