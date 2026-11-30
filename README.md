@@ -184,6 +184,164 @@ Useful options include:
 
 - `--flat` to generate directly into the target path instead of creating a name-based subdirectory
 - `--path` to place generated files at a source-relative path
+- `--language php|ppphp` to select the authored source language for that invocation
+
+Generators read `sourceRoot`, `sourceNamespace`, and `language` from `assegai.json`.
+Native PHP remains the default. Keep `sourceNamespace` explicit when a compiler
+projects Composer autoload mappings into an emitted directory. For example:
+
+```json
+{
+  "sourceRoot": "app",
+  "sourceNamespace": "Acme\\Catalog",
+  "language": "ppphp"
+}
+```
+
+Built-in ++PHP sources use strict types and typed declarations. Modules may be
+ordinary PHP or ++PHP; documented errors become native `throws` clauses in
+++PHP sources. Rendering requires PHP's tokenizer extension.
+Generators update the closest owning module. Custom
+stubs retain their contents and can use `__LANGUAGE__` and
+`__SOURCE_EXTENSION__` (`.php` or `.ppphp`) explicitly. Web Component assets
+remain owned by the existing Web Component build/watch commands.
+Package, schematic, API and queue discovery use Composer's `config.vendor-dir`
+when configured, including an explicit external dependency directory.
+Selecting ++PHP for generation does not install a compiler or build the project.
+Run the configured compiler workflow before using the generated sources.
+
+To create a mixed ++PHP project with a selected local compiler:
+
+```bash
+assegai new catalog --language=ppphp --compiler=/absolute/path/to/ppphp
+```
+
+The compiler must support managed Assegai initialization, guarded first-build
+configuration, `build` and `doctor`. The CLI checks these capabilities before
+creating the workspace. Native PHP remains the default for `assegai new`.
+The root module and controller use ++PHP; the starter service, startup and
+configuration retain native PHP bodies. The selected compiler owns the build
+configuration. Creation succeeds after dependency installation, the complete
+first build, Composer lock/autoload refresh, and verification of the final build.
+Failures preserve the new workspace for inspection and do not report it ready.
+
+### API exports from a selected compiled application
+
+Use an explicitly selected compiler to read the verified API artifact attached
+to its selected application:
+
+```bash
+assegai api:export openapi --compiler=/absolute/path/to/ppphp
+assegai api:export postman --compiler=/absolute/path/to/ppphp
+assegai api:client typescript --compiler=/absolute/path/to/ppphp
+```
+
+The OpenAPI command writes the selected bytes to standard output by default.
+An explicit `--output` writes an export copy. Compiled exports preserve the
+standalone `generated/openapi.json` file, and reject invalid selection,
+readiness or artifact identities. These explicit compiled commands skip
+authored package-extension discovery and delegate selection ownership to the
+compiler.
+
+### Compiled development
+
+Select the local compiler and all runtime locations explicitly:
+
+```bash
+assegai serve --dev --compiler=/absolute/path/to/ppphp \
+  --state=/absolute/path/to/state \
+  --environment=/absolute/path/to/private-secrets/development.env \
+  --composer=/absolute/path/to/composer.phar \
+  --generation-parent=/absolute/path/to/private-generations
+```
+
+All paths must already exist and be canonical absolute paths without links.
+State, the environment file's directory, worker generations and authored code
+must be disjoint, including any external Composer vendor directory. The
+environment file and its directory, and the generation directory, must be
+private. Console checks these locations without reading environment contents or
+changing permissions. Composer must identify its readable PHP entrypoint.
+`--build-timeout=240` optionally sets a candidate limit from 1 to 600 seconds;
+omitting it retains the engine's default.
+
+Console forwards the selected PHP, runtime, host, port and browser intent to the
+engine's foreground session. `--open` and `development.server.openBrowser` retain
+that intent. The engine owns building, runtime validation, worker generations,
+watching and browser launch. The compiler path requires `--dev` and HTTP;
+compiler-only options cannot be used with native serving. Project autoload,
+startup, API exports and native watchers are not run before the handoff, so a
+first build or broken authored autoload does not prevent engine selection.
+
+The internal `dev:plan` protocol remains version 1. It describes explicit
+startup paths, native launcher actions and optional component watching.
+Component success receipts identify output bytes. Complete frozen component
+input capture remains unavailable; these receipts do not establish its source
+and configuration read set. Full compiled watch/reload qualification remains
+separate from startup and selected API qualification.
+
+The internal `test:plan` metadata query describes the project Composer test
+command for an independently prepared disposable application. It takes explicit
+`--runtime-root`, `--php`, `--composer`, `--console-entrypoint` and `--format=json`
+options. Its version 2 response contains `command` (`argv`, `workingDirectory`),
+`runner` and `inputHashes`, alongside `formatVersion`, `kind` and `framework`.
+`runner` contains `tool` (`pest` or `phpunit`), its absolute `entrypoint`, selected
+XML `configuration` and native `protectedPaths`. Hashes are lowercase SHA-256 hex strings.
+Planning runs before application/Console autoload and update checking, and never
+executes Composer, a test bootstrap or the application.
+
+The native descriptor supports a literal configured `bin-dir/pest` or
+`bin-dir/phpunit` Composer test script, optionally prefixed by `@php`.
+Custom script chains, runner arguments and shell syntax fail explicitly.
+Configuration selection follows PHPUnit's default order: `phpunit.xml`,
+`phpunit.dist.xml`, then `phpunit.xml.dist`. Native source ownership includes
+the configured `sourceRoot`, even when absent. The query rechecks file hashes
+and configuration selection, including absent project/configuration files.
+
+Version 2 removes Console's XML parsing, installed runner-version validation
+and mutable-cache declarations. The shared engine must apply its common
+PHPUnit/Pest policy to the pinned runner/configuration before executing tests.
+A successful descriptor query alone does not authorize execution or cache
+exclusions. The engine must authenticate selection against its application
+receipt and guard absent higher-priority files around the query and at launch.
+Project Composer/XML/bootstrap bytes are preserved. Normal `assegai test` /
+`assegai t` continue their existing Composer behavior.
+
+### Compiled tests
+
+Select the compiler and test inputs explicitly:
+
+```bash
+assegai test --compiler=/absolute/path/to/ppphp \
+  --environment=/absolute/path/to/private-test-secrets/testing.env \
+  --composer=/absolute/path/to/composer.phar
+```
+
+`assegai t` supports the same options. `--root` selects the authored project
+instead of the current directory; `--config` forwards a saved compiler
+configuration path. Optional `--build-timeout` and `--test-timeout` accept whole
+seconds from 1 through 600. Omission retains the engine defaults of 240 and 30.
+These options require `--compiler`. No coverage, parallel or report arguments
+are forwarded.
+
+The environment file must be readable, private, independent and within one
+MiB, in a private directory outside authored code and installed dependencies.
+Composer must identify its existing readable PHP entrypoint. Paths must be
+canonical and contain no links. Console checks metadata without reading
+environment contents or changing permissions. The engine uses the saved
+framework profile and verifies that the selected PHP matches the CLI launch.
+
+The engine builds and verifies one private disposable application, runs its
+native Composer test recipe once, and disposes its own state and generations.
+It preserves native output and exit status after integrity and cleanup checks.
+Console delegates foreground ownership and skips authored package discovery;
+it does not bootstrap the project or run a second test command. Plain
+`assegai test` / `assegai t` retain their native Composer behavior.
+
+The shared test owner must authenticate the disposable copy, pin PHP through
+Composer and its children, provide separate startup/environment/state and a
+private Composer home, and verify code/private-input integrity after execution.
+The plan provides metadata; it does not implement that orchestration or promise
+process containment. Deployment remains a separate application workflow.
 
 Database-aware commands also support MySQL, MariaDB, PostgreSQL, SQLite, and MSSQL where applicable.
 

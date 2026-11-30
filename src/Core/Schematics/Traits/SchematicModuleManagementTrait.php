@@ -34,48 +34,10 @@ trait SchematicModuleManagementTrait
    */
   private function getLocalModuleFilename(): false|string
   {
-    $srcRoot = Path::join($this->path, 'src');
-    $workingDirectory = dirname($this->getFilePath());
-
-    while (str_starts_with($workingDirectory, $srcRoot)) {
-      $localFiles = scandir($workingDirectory);
-
-      if (false === $localFiles) {
-        $this->output->writeln("<error>Failed to scan the directory: $workingDirectory</error>");
-        return false;
-      }
-
-      $directoryName = basename($workingDirectory);
-      $preferredModuleFilename = $directoryName . 'Module.php';
-      $candidateModules = array_values(array_filter(
-        $localFiles,
-        static fn(string $file): bool => str_ends_with($file, 'Module.php')
-      ));
-      sort($candidateModules);
-
-      if (!empty($candidateModules)) {
-        $selectedModuleFilename = in_array($preferredModuleFilename, $candidateModules, true)
-          ? $preferredModuleFilename
-          : $candidateModules[0];
-
-        $filename = Path::join($workingDirectory, $selectedModuleFilename);
-        return ltrim(str_replace($srcRoot, '', $filename), '/\\');
-      }
-
-      if ($workingDirectory === $srcRoot) {
-        break;
-      }
-
-      $parentDirectory = dirname($workingDirectory);
-
-      if ($parentDirectory === $workingDirectory) {
-        break;
-      }
-
-      $workingDirectory = $parentDirectory;
-    }
-
-    return false;
+    return $this->getSourceLayout()->nearestModule(
+      dirname($this->getFilePath()),
+      $this->getClassName(),
+    ) ?? false;
   }
 
   /**

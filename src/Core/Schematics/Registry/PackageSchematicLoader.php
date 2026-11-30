@@ -3,6 +3,7 @@
 namespace Assegai\Console\Core\Schematics\Registry;
 
 use Assegai\Console\Util\Path;
+use Assegai\Console\Util\ComposerManifest;
 
 class PackageSchematicLoader
 {
@@ -15,7 +16,7 @@ class PackageSchematicLoader
       return [];
     }
 
-    $vendorPath = Path::join($workspace, 'vendor');
+    $vendorPath = ComposerManifest::vendorDirectory($workspace);
 
     if (! is_dir($vendorPath)) {
       return [];

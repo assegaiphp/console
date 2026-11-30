@@ -43,7 +43,9 @@ class ProjectTemplateDefaults
    */
   public static function hydrateAssegaiConfig(array $config = []): array
   {
-    return self::mergeDefaults(self::loadAssegaiConfig(), $config);
+    $defaults = self::loadAssegaiConfig();
+    unset($defaults['sourceNamespace']);
+    return self::mergeDefaults($defaults, $config);
   }
 
   /**
@@ -52,7 +54,11 @@ class ProjectTemplateDefaults
    */
   public static function hydrateComposerConfig(array $config = []): array
   {
-    return self::mergeDefaults(self::loadComposerConfig(), $config);
+    $defaults = self::loadComposerConfig();
+    // Startup identity describes real application files. Upgrades must not opt
+    // legacy/custom bootstraps into a factory contract they do not implement.
+    unset($defaults['extra']['assegai']['appFactory'], $defaults['extra']['assegai']['rootModule']);
+    return self::mergeDefaults($defaults, $config);
   }
 
   /**

@@ -1,0 +1,284 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Assegai\Console\Development;
+
+use Assegai\Core\App;
+use Assegai\Core\ApplicationPaths;
+use Assegai\Core\ApiDocs\PostmanCollectionGenerator;
+use Assegai\Core\ApiDocs\TypeScriptClientGenerator;
+use Assegai\Core\Development\ReloadOptions;
+use Assegai\Core\Development\ReloadSnapshot;
+use Assegai\Core\Development\ReloadState;
+use Assegai\Core\Runtimes\OpenSwooleHttpRuntime;
+use Assegai\Core\Runtimes\OpenSwoole\OpenSwooleServerSettingsResolver;
+use Assegai\Core\Runtimes\PhpHttpRuntime;
+use RuntimeException;
+use Throwable;
+
+enum NativeDevelopmentAction: string
+{
+  case Serve = 'serve';
+  case ApiExport = 'api-export';
+  case ApiTransform = 'api-transform';
+  case Publish = 'publish';
+  case Heartbeat = 'heartbeat';
+  case Deactivate = 'deactivate';
+
+  public function argumentCount(): int
+  {
+    return match ($this) {
+      self::Serve => 1,
+      self::ApiExport, self::ApiTransform => 3,
+      self::Publish, self::Heartbeat, self::Deactivate => 2,
+    };
+  }
+
+  public function needsDevelopmentContext(): bool
+  {
+    return $this !== self::ApiExport && $this !== self::ApiTransform;
+  }
+}
+
+enum NativeApiTransform: string
+{
+  case Postman = 'postman';
+  case TypeScript = 'typescript';
+}
+
+// Standalone native entrypoint. Never load the CLI's dependency graph here.
+try {
+  (static function (): void {
+    $arguments = $_SERVER['argv'] ?? [];
+    $action = PHP_SAPI === 'cli-server' ? NativeDevelopmentAction::Serve : NativeDevelopmentAction::tryFrom($arguments[1] ?? 'serve');
+    if ($action === null || PHP_SAPI !== 'cli-server' && count($arguments) !== $action->argumentCount()) {
+      throw new RuntimeException('Unsupported native development action or arguments.');
+    }
+    $context = null;
+    if ($action->needsDevelopmentContext()) {
+      $encoded = get_cfg_var('assegai.development.context');
+      if (!is_string($encoded) || strlen($encoded) > 21848) {
+        throw new RuntimeException('The native development launcher requires an explicit bounded context.');
+      }
+      $json = base64_decode($encoded, strict: true);
+      if ($json === false || $json === '' || strlen($json) > 16384) {
+        throw new RuntimeException('Invalid native development context encoding.');
+      }
+      $context = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
+      if (!is_array($context) || count($context) !== 6
+        || array_diff(array_keys($context), ['formatVersion', 'runtime', 'host', 'port', 'applicationRoot', 'development'])
+        || ($context['formatVersion'] ?? null) !== 1
+        || !in_array($context['runtime'] ?? null, ['php', 'openswoole'], true)
+        || !is_string($context['host'] ?? null) || !is_int($context['port'] ?? null)
+        || !is_string($context['applicationRoot'] ?? null) || !is_array($context['development'] ?? null)) {
+        throw new RuntimeException('Invalid native development context fields.');
+      }
+      if ($action === NativeDevelopmentAction::Serve && ($context['runtime'] === 'php') !== (PHP_SAPI === 'cli-server')) {
+        throw new RuntimeException('The selected runtime does not match the native launcher process.');
+      }
+    }
+    $selection = getenv('ASSEGAI_STARTUP');
+    if (!is_string($selection) || $selection === '' || strlen($selection) > 16384) {
+      throw new RuntimeException('The native development launcher requires verified ASSEGAI_STARTUP.');
+    }
+    $startup = json_decode($selection, true, 8, JSON_THROW_ON_ERROR);
+    if (!is_array($startup) || count($startup) !== 2 || array_diff(array_keys($startup), ['autoload', 'paths'])) {
+      throw new RuntimeException('ASSEGAI_STARTUP requires only autoload and paths.');
+    }
+    $selected = $startup['paths'];
+    $directoryKeys = ['applicationRoot', 'configurationDirectory', 'secretsDirectory', 'stateDirectory', 'composerDirectory'];
+    if (!is_array($selected) || count($selected) !== 7
+      || array_diff(array_keys($selected), [...$directoryKeys, 'environmentFile', 'readOnly'])
+      || ($selected['readOnly'] ?? null) !== true
+      || (!is_string($selected['environmentFile'] ?? null) && ($selected['environmentFile'] ?? null) !== null)) {
+      throw new RuntimeException('The native development launcher requires all seven explicit read-only application path fields.');
+    }
+    $absolute = static function (mixed $path): bool {
+      return is_string($path) && !preg_match('/[\x00-\x1f\x7f]/', $path)
+        && !str_contains($path, '://')
+        && preg_match('~^(?:/|[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/]+[\\\\/])~', $path) === 1;
+    };
+    foreach ($directoryKeys as $key) {
+      if (!$absolute($selected[$key])) {
+        throw new RuntimeException('Selected application directories must be absolute local paths.');
+      }
+    }
+    $root = realpath($selected['applicationRoot']);
+    if ($root === false || !is_dir($root) || $context !== null && $root !== $context['applicationRoot'] || getcwd() !== $root) {
+      throw new RuntimeException('The native launcher and verified selection must identify the same application.');
+    }
+    $autoload = $startup['autoload'];
+    $composer = realpath($selected['composerDirectory']);
+    if (!$absolute($autoload) || !is_file($autoload) || !is_readable($autoload) || is_link($autoload)
+      || $composer === false || !str_starts_with(realpath($autoload) ?: '', $composer . DIRECTORY_SEPARATOR)) {
+      throw new RuntimeException('The selected dependency autoloader must be a readable file in the selected Composer directory.');
+    }
+    require_once $autoload;
+    if ($action === NativeDevelopmentAction::ApiTransform) {
+      $format = NativeApiTransform::tryFrom($arguments[2]);
+      if ($format === null) {
+        throw new RuntimeException('API transforms support only postman and typescript.');
+      }
+      $input = stream_get_contents(STDIN, 8388609);
+      if ($input === false || strlen($input) > 8388608) {
+        throw new RuntimeException('The selected OpenAPI input exceeds 8 MiB or is unreadable.');
+      }
+      $document = json_decode($input, true, 512, JSON_THROW_ON_ERROR);
+      if (!is_array($document) || array_is_list($document)) {
+        throw new RuntimeException('The selected OpenAPI input must be a JSON object.');
+      }
+      $payload = match ($format) {
+        NativeApiTransform::Postman => json_encode((new PostmanCollectionGenerator())->generate($document), JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . PHP_EOL,
+        NativeApiTransform::TypeScript => (new TypeScriptClientGenerator())->generate($document),
+      };
+      if (strlen($payload) > 8388608) {
+        throw new RuntimeException('The generated API transform exceeds 8 MiB.');
+      }
+      echo $payload;
+      return;
+    }
+    $paths = new ApplicationPaths(...$selected);
+    $options = null;
+    if ($context !== null) {
+      if (!class_exists(ReloadOptions::class)) {
+        throw new RuntimeException('The selected Core does not support explicit development reload sessions.');
+      }
+      $development = $context['development'];
+      $required = ['applicationId', 'sessionId', 'instanceId', 'stateFile', 'initial'];
+      $optional = ['endpoint', 'pollIntervalMs', 'maxAgeSeconds'];
+      if (array_diff($required, array_keys($development)) || array_diff(array_keys($development), [...$required, ...$optional])
+        || !is_array($development['initial'])) {
+        throw new RuntimeException('The development context must contain only the explicit Core reload options.');
+      }
+      $snapshot = ReloadSnapshot::fromArray($development['initial']);
+      $options = new ReloadOptions(
+        applicationId: $development['applicationId'], sessionId: $development['sessionId'],
+        instanceId: $development['instanceId'], stateFile: $development['stateFile'], initial: $snapshot,
+        endpoint: $development['endpoint'] ?? null, pollIntervalMs: $development['pollIntervalMs'] ?? 1000,
+        maxAgeSeconds: $development['maxAgeSeconds'] ?? 30,
+      );
+      if ($action !== NativeDevelopmentAction::Serve) {
+        $state = new ReloadState($paths, $options);
+        if ($action === NativeDevelopmentAction::Publish) {
+          $state->publishSuccess();
+          $success = true;
+        } else {
+          $success = match ($action) {
+            NativeDevelopmentAction::Heartbeat => $state->heartbeat(),
+            NativeDevelopmentAction::Deactivate => $state->deactivate(),
+            default => throw new RuntimeException('Unsupported development state action.'),
+          };
+        }
+        echo json_encode(['formatVersion' => 1, 'kind' => 'native-development-state', 'action' => $action->value, 'success' => $success], JSON_THROW_ON_ERROR), PHP_EOL;
+        if (!$success) {
+          exit(1);
+        }
+        return;
+      }
+    }
+    $manifest = file_get_contents($root . '/composer.json', length: 1048577);
+    if ($manifest === false || strlen($manifest) > 1048576) {
+      throw new RuntimeException('The selected application requires bounded Composer metadata.');
+    }
+    $metadata = json_decode($manifest, true, 32, JSON_THROW_ON_ERROR);
+    $relativeFactory = $metadata['extra']['assegai']['appFactory'] ?? null;
+    if (!is_string($relativeFactory) || $relativeFactory === '' || str_starts_with($relativeFactory, '/')
+      || preg_match('~[\\\\:\x00-\x1f\x7f]~', $relativeFactory)) {
+      throw new RuntimeException('The selected application must declare extra.assegai.appFactory as a contained relative file.');
+    }
+    $factoryFile = $root;
+    foreach (explode('/', $relativeFactory) as $segment) {
+      $factoryFile .= DIRECTORY_SEPARATOR . $segment;
+      if ($segment === '' || $segment === '.' || $segment === '..' || is_link($factoryFile)) {
+        throw new RuntimeException('The declared application factory must not contain dot segments or symbolic links.');
+      }
+    }
+    if (!is_file($factoryFile) || !is_readable($factoryFile)) {
+      throw new RuntimeException('The declared application factory must be a readable file.');
+    }
+    $runtime = $action === NativeDevelopmentAction::Serve ? new PhpHttpRuntime() : null;
+    if ($action === NativeDevelopmentAction::Serve && $context !== null && $context['runtime'] === 'openswoole') {
+      $project = file_get_contents($root . '/assegai.json', length: 1048577);
+      if ($project === false || strlen($project) > 1048576) {
+        throw new RuntimeException('The selected application requires bounded project metadata.');
+      }
+      $project = json_decode($project, true, 32, JSON_THROW_ON_ERROR);
+      $settings = $project['development']['server']['openswoole'] ?? [];
+      if (!is_array($settings)) {
+        throw new RuntimeException('OpenSwoole settings must be an object.');
+      }
+      $settings = (new OpenSwooleServerSettingsResolver())->normalize($settings);
+      if (($settings['daemonize'] ?? false) === true) {
+        throw new RuntimeException('Compiled development sessions require foreground OpenSwoole; daemonize is unsupported.');
+      }
+      foreach (['logFile', 'pidFile'] as $key) {
+        $directory = isset($settings[$key]) && is_string($settings[$key]) ? realpath(dirname($settings[$key])) : false;
+        if (isset($settings[$key]) && (!$absolute($settings[$key]) || is_link($settings[$key])
+          || $directory !== $paths->stateDirectory && !str_starts_with($directory ?: '', $paths->stateDirectory . DIRECTORY_SEPARATOR))) {
+          throw new RuntimeException('Development OpenSwoole log and PID files must be inside the external state directory.');
+        }
+      }
+      $runtime = new OpenSwooleHttpRuntime($context['host'], $context['port'], $settings);
+    }
+    if (PHP_SAPI === 'cli-server') {
+      $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+      $_GET['path'] = trim(rawurldecode(is_string($requestPath) ? $requestPath : '/'), '/');
+    }
+    $factory = require $factoryFile;
+    if (!is_callable($factory)) {
+      throw new RuntimeException('The declared application factory must return a callable.');
+    }
+    $app = $factory($paths);
+    if (!$app instanceof App) {
+      throw new RuntimeException('The declared application factory must return its configured Assegai App.');
+    }
+    if ($action === NativeDevelopmentAction::ApiExport) {
+      $temporary = null;
+      try {
+        $destination = $arguments[2];
+        $directory = realpath(dirname($destination));
+        if (!$absolute($destination) || !str_ends_with($destination, '.json') || is_link($destination)
+          || file_exists($destination) || $directory === false || !is_dir($directory) || $directory === $root || str_starts_with($directory, $root . DIRECTORY_SEPARATOR)) {
+          throw new RuntimeException('The selected application API export requires an existing external JSON destination.');
+        }
+        $payload = json_encode($app->describeApi(), JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . PHP_EOL;
+        if (strlen($payload) > 8388608) {
+          throw new RuntimeException('The generated API document exceeds 8 MiB.');
+        }
+      } finally {
+        $app->shutdown();
+      }
+      try {
+        $temporary = tempnam($directory, '.openapi-');
+        if ($temporary === false) {
+          throw new RuntimeException('Cannot stage the selected application API document.');
+        }
+        if (file_put_contents($temporary, $payload, LOCK_EX) !== strlen($payload)
+          || !link($temporary, $directory . DIRECTORY_SEPARATOR . basename($destination))) {
+          throw new RuntimeException('Cannot install the staged API document without replacing existing contents.');
+        }
+      } finally {
+        if (is_string($temporary) && is_file($temporary)) {
+          unlink($temporary);
+        }
+      }
+      return;
+    }
+    if ($options === null || $runtime === null) {
+      throw new RuntimeException('Native serving requires explicit development reload options.');
+    }
+    $app->useRuntime($runtime)->enableDevelopmentReload($options)->run();
+  })();
+} catch (Throwable $error) {
+  if (PHP_SAPI === 'cli-server') {
+    http_response_code(500);
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo 'Application startup failed.';
+    error_log($error->getMessage());
+  } else {
+    fwrite(STDERR, $error->getMessage() . PHP_EOL);
+    exit(1);
+  }
+}

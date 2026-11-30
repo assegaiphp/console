@@ -2,6 +2,7 @@
 
 namespace Assegai\Console\Util;
 
+use Assegai\Console\Core\SourceLayout;
 use Composer\Semver\Constraint\Constraint;
 use Composer\Semver\Constraint\ConstraintInterface;
 use Composer\Semver\Intervals;
@@ -48,48 +49,37 @@ class ComposerManifest
 
   public static function resolvePsr4Namespace(string $workspace, string $fallback = 'Assegai\\App'): string
   {
-    try {
-      $composerConfig = self::load($workspace);
-    } catch (RuntimeException) {
-      return $fallback;
-    }
-
-    $psr4 = $composerConfig['autoload']['psr-4'] ?? [];
-
-    if (! is_array($psr4)) {
-      return $fallback;
-    }
-
-    foreach ($psr4 as $namespace => $directory) {
-      foreach (self::normalizePsr4Directories($directory) as $candidateDirectory) {
-        if (self::isSourceDirectory($candidateDirectory)) {
-          return rtrim((string) $namespace, '\\');
-        }
-      }
-    }
-
-    return $fallback;
+    return SourceLayout::load($workspace, namespaceFallback: $fallback)->namespace;
   }
 
-  /**
-   * @return string[]
-   */
-  private static function normalizePsr4Directories(mixed $directories): array
+  public static function vendorDirectory(string $workspace): string
   {
-    if (is_string($directories)) {
-      return [$directories];
+    $workspace = realpath($workspace) ?: Path::normalize($workspace);
+    $manifest = is_file(Path::join($workspace, 'composer.json')) ? self::load($workspace) : [];
+    $config = $manifest['config'] ?? [];
+    if (!is_array($config)) {
+      throw new RuntimeException('Composer config must be an object.');
     }
-
-    if (! is_array($directories)) {
-      return [];
+    $directory = array_key_exists('vendor-dir', $config) ? $config['vendor-dir'] : 'vendor';
+    if (!is_string($directory) || trim($directory) === '' || preg_match('/[\x00-\x1f\x7f]/', $directory)) {
+      throw new RuntimeException('Composer config.vendor-dir must be a nonempty local directory path.');
     }
-
-    return array_values(array_filter($directories, is_string(...)));
+    $driveAbsolute = preg_match('~^[A-Za-z]:[\\\\/]~', $directory) === 1;
+    if (str_contains($driveAbsolute ? substr($directory, 2) : $directory, ':')) {
+      throw new RuntimeException('Composer config.vendor-dir must be a local directory path.');
+    }
+    $absolute = str_starts_with($directory, '/') || str_starts_with($directory, '\\\\') || $driveAbsolute;
+    $directory = $absolute ? Path::normalize($directory) : Path::join($workspace, $directory);
+    $directory = realpath($directory) ?: $directory;
+    if ($directory === $workspace || str_starts_with($workspace . '/', rtrim($directory, '/') . '/')) {
+      throw new RuntimeException('Composer vendor-dir must not be the project root or an ancestor.');
+    }
+    return $directory;
   }
 
-  private static function isSourceDirectory(string $directory): bool
+  public static function autoloadFile(string $workspace): string
   {
-    return rtrim(Path::normalize($directory), '/') === 'src';
+    return Path::join(self::vendorDirectory($workspace), 'autoload.php');
   }
 
   /**

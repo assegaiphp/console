@@ -5,6 +5,7 @@ namespace Assegai\Console\Core\Schematics;
 use Assegai\Console\Core\Interfaces\SchematicInterface;
 use Assegai\Console\Core\Schematics\Traits\SchematicModuleManagementTrait;
 use Assegai\Console\Core\Schematics\Traits\SchematicPathIntrospectionTrait;
+use Assegai\Console\Core\Schematics\Traits\SourceLayoutTrait;
 use Assegai\Console\Util\Inspector;
 use Assegai\Console\Util\Text;
 use Symfony\Component\Console\Command\Command;
@@ -18,6 +19,7 @@ abstract class AbstractFileSchematic implements SchematicInterface
 {
   use SchematicPathIntrospectionTrait;
   use SchematicModuleManagementTrait;
+  use SourceLayoutTrait;
 
   /**
    * @var string $properName The proper name

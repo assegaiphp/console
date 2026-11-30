@@ -88,10 +88,10 @@ class AppConfig implements ConfigInterface
 
     $tokens = explode('.', $path);
 
-    $value = $this->config ?? [];
+    $value = $this->config;
 
     foreach ($tokens as $token) {
-      if (! array_key_exists($token, $value)) {
+      if (!is_array($value) || !array_key_exists($token, $value)) {
         return $default;
       }
 

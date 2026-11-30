@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use Assegai\Console\Releases\ReleaseInventoryValidator;
+use Assegai\Console\Releases\ReleasePurpose;
 use Assegai\Console\Releases\ReleaseStage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -614,10 +615,45 @@ final class ReleaseInventoryValidatorTest extends TestCase
     $manifest = $this->writeRelease('manifest', ['name' => 'assegaiphp/core']);
     $validator = new ReleaseInventoryValidator();
     self::assertSame('passed', $validator->validateManifestFiles($this->inventoryFile, $this->modulesFile, $manifest, 'refs/heads/develop')['status']);
-    foreach (['refs/tags/1.2.0', 'refs/heads/release/1.2.0'] as $reference) {
-      $result = $validator->validateManifestFiles($this->inventoryFile, $this->modulesFile, $manifest, $reference);
-      self::assertSame('blocked', $result['status']);
-      self::assertContains('unreleased-publication', array_column($result['issues'], 'code'));
+    foreach ([ReleasePurpose::CurrentTrain, ReleasePurpose::ModuleRelease] as $purpose) {
+      foreach (['refs/tags/1.2.0', 'refs/heads/release/1.2.0'] as $reference) {
+        $result = $validator->validateManifestFiles($this->inventoryFile, $this->modulesFile, $manifest, $reference, $purpose);
+        self::assertSame('blocked', $result['status']);
+        self::assertContains('unreleased-publication', array_column($result['issues'], 'code'));
+      }
+    }
+  }
+
+  public function testAnIndependentPatchDoesNotRequireUpdatingTheCoordinatedInventory(): void
+  {
+    $manifest = $this->writeRelease('manifest', [
+      'name' => 'assegaiphp/core',
+      'require' => ['assegaiphp/console' => '~1.2.2'],
+    ]);
+    $validator = new ReleaseInventoryValidator();
+    foreach (['refs/heads/release/1.2.4', 'refs/tags/v1.2.4'] as $reference) {
+      $result = $validator->validateManifestFiles($this->inventoryFile, $this->modulesFile, $manifest, $reference, ReleasePurpose::ModuleRelease);
+      self::assertSame('passed', $result['status']);
+      self::assertSame('structural', $result['qualification']);
+      self::assertFalse($result['releaseReady']);
+      $coordinated = $validator->validateManifestFiles($this->inventoryFile, $this->modulesFile, $manifest, $reference);
+      self::assertContains('release-reference', array_column($coordinated['issues'], 'code'));
+      self::assertContains('manifest-dependency', array_column($coordinated['issues'], 'code'));
+    }
+  }
+
+  public function testIndependentReleaseChecksLineStabilityAndManifestAgreement(): void
+  {
+    $manifest = $this->writeRelease('manifest', ['name' => 'assegaiphp/rabbitmq', 'version' => '3.4.2']);
+    $validator = new ReleaseInventoryValidator();
+    $check = fn(string $ref): array => $validator->validateManifestFiles(
+      $this->inventoryFile, $this->modulesFile, $manifest, $ref, ReleasePurpose::ModuleRelease,
+    );
+
+    self::assertSame('passed', $check('refs/tags/v3.4.2')['status']);
+    self::assertContains('manifest-version', array_column($check('refs/tags/3.4.3')['issues'], 'code'));
+    foreach (['1.2.2', '3.5.0', '3.4.2-rc1', '3.4'] as $version) {
+      self::assertContains('release-reference', array_column($check("refs/tags/$version")['issues'], 'code'));
     }
   }
 

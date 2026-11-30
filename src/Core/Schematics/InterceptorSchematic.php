@@ -32,7 +32,7 @@ class InterceptorSchematic extends AbstractClassSchematic
   public function intercept(ExecutionContext \$context): ?callable {
     // TODO: Implement intercept() method
     
-    return function () use (\$context) {
+    return function () use (\$context): ExecutionContext {
       return \$context;
     };
   }

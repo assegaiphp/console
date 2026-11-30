@@ -3,6 +3,17 @@
 
 use Assegai\Console\ApplicationFactory;
 
+if (($_SERVER['argv'][1] ?? null) === 'test:plan') {
+  require __DIR__ . '/../src/Testing/NativeTestPlan.php';
+  exit(\Assegai\Console\Testing\NativeTestPlan::run(array_slice($_SERVER['argv'], 2)));
+}
+
+// Engine queries must remain independent of both CLI and workspace autoloaders.
+if (($_SERVER['argv'][1] ?? null) === 'dev:plan') {
+  require __DIR__ . '/../src/Development/NativeDevelopmentPlan.php';
+  exit(\Assegai\Console\Development\NativeDevelopmentPlan::run(array_slice($_SERVER['argv'], 2)));
+}
+
 if (file_exists(__DIR__ . '/../vendor/autoload.php'))
 {
   require __DIR__ . '/../vendor/autoload.php';

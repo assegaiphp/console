@@ -36,7 +36,7 @@ use Symfony\Component\Console\Input\ArgvInput;
 class ApplicationFactory
 {
   /**
-   * @param string[]|null $argv
+   * @param array<array-key, mixed>|null $argv
    */
   public static function create(
     ?string $workspace = null,
@@ -44,14 +44,15 @@ class ApplicationFactory
     ?CliVersionChecker $versionChecker = null,
   ): Application
   {
-    $versionChecker ??= CliVersionChecker::forRunningCli();
     $normalizedArgv = CliInputNormalizer::normalize($argv ?? ($_SERVER['argv'] ?? []));
+    $versionChecker ??= CliVersionChecker::forRunningCli();
     $application = new AssegaiApplication($versionChecker, $normalizedArgv);
     $application->addCommands(self::builtinCommands($versionChecker));
 
     $resolvedWorkspace = self::resolveWorkspace($workspace, $normalizedArgv);
 
-    $extensions = self::isReleaseCheck($application, $normalizedArgv) ? [] : InstalledPackageExtensionLoader::load($resolvedWorkspace);
+    $extensions = self::usesIsolatedBuiltin($application, $normalizedArgv)
+      ? [] : InstalledPackageExtensionLoader::load($resolvedWorkspace);
     foreach ($extensions as $extension) {
       $application->addCommands($extension->instantiateCommands());
     }
@@ -62,12 +63,17 @@ class ApplicationFactory
   }
 
   /** @param list<string> $argv */
-  private static function isReleaseCheck(Application $application, array $argv): bool
+  private static function usesIsolatedBuiltin(Application $application, array $argv): bool
   {
-    $name = (new ArgvInput($argv))->getFirstArgument();
-    if ($name === null) { return false; }
+    $input = new ArgvInput($argv);
+    $name = $input->getFirstArgument();
+    if ($name === null) {
+      return false;
+    }
     try {
-      return $application->find($name) instanceof ReleaseCheck;
+      $command = $application->find($name);
+      return $command instanceof ReleaseCheck || $input->hasParameterOption('--compiler', onlyParams: true)
+        && ($command instanceof ApiExport || $command instanceof ApiClient || $command instanceof Serve || $command instanceof NewProject || $command instanceof Test);
     } catch (CommandNotFoundException) {
       return false;
     }

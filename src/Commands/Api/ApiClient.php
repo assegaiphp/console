@@ -3,6 +3,8 @@
 namespace Assegai\Console\Commands\Api;
 
 use Assegai\Console\Api\WorkspaceApiBridge;
+use Assegai\Console\Api\ApiFormat;
+use Assegai\Console\Core\ProjectCompiler;
 use Assegai\Console\Util\Inspector;
 use Assegai\Console\Util\Path;
 use RuntimeException;
@@ -24,6 +26,7 @@ class ApiClient extends Command
     $this
       ->addArgument('language', InputArgument::REQUIRED, 'The client language to generate.')
       ->addOption('directory', 'd', InputOption::VALUE_REQUIRED, 'The workspace directory.', getcwd())
+      ->addOption('compiler', null, InputOption::VALUE_REQUIRED, 'Read the selected API export using this absolute ++PHP compiler script.')
       ->addOption('output', 'o', InputOption::VALUE_REQUIRED, 'The output filename.', 'generated/assegai-api-client.ts');
   }
 
@@ -44,9 +47,17 @@ class ApiClient extends Command
     }
 
     try {
-      $bridge = new WorkspaceApiBridge($workspace);
-      $document = $bridge->generateOpenApiDocument();
-      $clientSource = $bridge->generateTypeScriptClient($document);
+      $compiler = $input->getOption('compiler');
+      if ($compiler !== null) {
+        if (!is_string($compiler)) {
+          throw new RuntimeException('--compiler must identify an absolute compiler script.');
+        }
+        $clientSource = (new ProjectCompiler($compiler))->selectedApiExport($workspace, ApiFormat::TypeScript)->contents;
+      } else {
+        $bridge = new WorkspaceApiBridge($workspace);
+        $document = $bridge->generateOpenApiDocument();
+        $clientSource = $bridge->generateTypeScriptClient($document);
+      }
       $outputFile = $this->resolveOutputFile($workspace, (string) $input->getOption('output'));
 
       if (!is_dir(dirname($outputFile)) && !mkdir(dirname($outputFile), 0775, true) && !is_dir(dirname($outputFile))) {

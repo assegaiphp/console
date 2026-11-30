@@ -148,6 +148,8 @@ PHP;
       $content = preg_replace($pattern, $replacement, $content ?? '');
     }
 
+    $content = $this->getSourceLayout()->language->render($content ?? '');
+
     # Create the directory recursively if it doesn't exist
     $dir = dirname($this->getFilePath());
     if (false === is_dir($dir) ) {

@@ -3,6 +3,11 @@
 namespace Assegai\Console\Commands;
 
 use Assegai\Console\Api\WorkspaceApiBridge;
+use Assegai\Console\Core\CompiledDevelopmentOptions;
+use Assegai\Console\Core\ForegroundCompiler;
+use Assegai\Console\Core\ProjectCompiler;
+use Assegai\Console\Core\ServerRuntime;
+use Assegai\Console\Util\BrowserCommand;
 use Assegai\Console\Util\Config\ProjectConfig;
 use Assegai\Console\Util\Path;
 use Assegai\Console\WebComponents\HotReload\WebComponentHotReloadState;
@@ -13,7 +18,6 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\FormatterHelper;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 
 #[AsCommand(
@@ -23,7 +27,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 ]
 class Serve extends Command
 {
-  private const array SUPPORTED_RUNTIMES = ['php', 'openswoole', 'swoole'];
   private const array EXPECTED_SHUTDOWN_EXIT_CODES = [Command::SUCCESS, 130, 143];
 
   protected ?ProjectConfig $projectConfig = null;
@@ -33,6 +36,12 @@ class Serve extends Command
   {
     $this
       ->addOption('dev', null, InputOption::VALUE_NONE, 'Serve in development mode and run the Web Components watcher alongside the server.')
+      ->addOption('compiler', null, InputOption::VALUE_REQUIRED, 'Use this absolute ++PHP compiler script to supervise an explicit --dev session.')
+      ->addOption('state', null, InputOption::VALUE_REQUIRED, 'Existing external mutable state directory for --compiler.')
+      ->addOption('environment', null, InputOption::VALUE_REQUIRED, 'Existing private external environment file for --compiler.')
+      ->addOption('composer', null, InputOption::VALUE_REQUIRED, 'Installed Composer PHP entrypoint for --compiler.')
+      ->addOption('generation-parent', null, InputOption::VALUE_REQUIRED, 'Existing private external worker workspace parent for --compiler.')
+      ->addOption('build-timeout', null, InputOption::VALUE_REQUIRED, 'Optional compiler candidate limit from 1 to 600 seconds; otherwise use the engine default.')
       ->addOption('port', 'p', InputOption::VALUE_OPTIONAL, 'The port to serve the project on', null)
       ->addOption('host', 'H', InputOption::VALUE_OPTIONAL, 'The host to serve the project on', null)
       ->addOption('runtime', null, InputOption::VALUE_OPTIONAL, 'The HTTP runtime to serve with (php, openswoole)', null)
@@ -43,6 +52,17 @@ class Serve extends Command
 
   public function execute(InputInterface $input, OutputInterface $output): int
   {
+    $compiler = $input->getOption('compiler');
+    if ($compiler !== null && (!is_string($compiler) || !$input->getOption('dev') || $input->getOption('https'))) {
+      $output->writeln('<error>--compiler requires --dev and an HTTP development session.</error>');
+      return Command::FAILURE;
+    }
+    foreach (['state', 'environment', 'composer', 'generation-parent', 'build-timeout'] as $option) {
+      if ($compiler === null && $input->getOption($option) !== null) {
+        $output->writeln('<error>--' . $option . ' requires --compiler and an explicit --dev session.</error>');
+        return Command::FAILURE;
+      }
+    }
     $formatter = $this->getFormatterHelper();
     $root = $this->resolveProjectRoot((string) ($input->getOption('root') ?? (getcwd() ?: '')));
 
@@ -51,6 +71,10 @@ class Serve extends Command
     if (Command::SUCCESS !== $this->projectConfig->load()) {
       $output->writeln("<error>Failed to load the project configuration</error>");
       return Command::FAILURE;
+    }
+
+    if ($compiler !== null) {
+      return $this->serveCompiledDevelopment($compiler, $root, $input, $output);
     }
 
     if (Command::SUCCESS !== $this->exportApiDocsIfConfigured($root, $output)) {
@@ -127,7 +151,8 @@ class Serve extends Command
         "",
       ], OutputInterface::VERBOSITY_VERBOSE);
 
-      if (false === passthru('sensible-browser ' . escapeshellarg("$scheme://$uri"), $resultCode)) {
+      $browser = BrowserCommand::forUri("$scheme://$uri");
+      if ($browser === null || false === passthru(implode(' ', array_map(escapeshellarg(...), $browser)), $resultCode)) {
         $output->writeln('');
         $output->writeln("<error>Failed to open the browser</error>");
         return Command::FAILURE;
@@ -162,6 +187,53 @@ class Serve extends Command
     return Command::SUCCESS;
   }
 
+  private function serveCompiledDevelopment(string $compiler, string $root, InputInterface $input, OutputInterface $output): int
+  {
+    $runtime = ServerRuntime::tryFrom($this->resolveServeRuntime($input) ?? '');
+    $host = $input->getOption('host') ?? $this->projectConfig?->get('development.server.host') ?? DEFAULT_DEV_SERVER_HOST;
+    $port = $input->getOption('port') ?? $this->projectConfig?->get('development.server.port') ?? DEFAULT_DEV_SERVER_PORT;
+    if ($runtime === null || !is_string($host) || !$this->isValidServeHost($host)
+      || (!is_int($port) && (!is_string($port) || !ctype_digit($port))) || (int) $port < 1 || (int) $port > 65535) {
+      $output->writeln('<error>Development serving requires a supported runtime, hostname or IP, and a port between 1 and 65535.</error>');
+      return Command::FAILURE;
+    }
+    $entrypoint = realpath(__DIR__ . '/../../bin/assegai');
+    if ($entrypoint === false) {
+      $output->writeln('<error>Cannot identify this Console installation.</error>');
+      return Command::FAILURE;
+    }
+    try {
+      $paths = [];
+      foreach (['state', 'environment', 'composer', 'generation-parent'] as $option) {
+        $path = $input->getOption($option);
+        if (!is_string($path) || $path === '') {
+          throw new RuntimeException('--compiler requires explicit --state, --environment, --composer and --generation-parent paths.');
+        }
+        $paths[$option] = $path;
+      }
+      $timeout = $input->getOption('build-timeout');
+      if ($timeout !== null && (!is_string($timeout) || !ctype_digit($timeout) || strlen($timeout) > 3 || (int) $timeout < 1 || (int) $timeout > 600)) {
+        throw new RuntimeException('--build-timeout must be a whole number from 1 to 600 seconds.');
+      }
+      $options = new CompiledDevelopmentOptions($root, $paths['state'], $paths['environment'], $paths['composer'],
+        $paths['generation-parent'], $timeout === null ? null : (int) $timeout);
+      $command = (new ProjectCompiler($compiler))->developmentCommand(
+        $options, $entrypoint, $runtime, $host, (int) $port,
+        (bool) ($input->getOption('open') ?: $this->projectConfig?->get('development.server.openBrowser', false)),
+      );
+      return $this->runCompilerSession($command, $root);
+    } catch (RuntimeException $error) {
+      $output->writeln('<error>' . $error->getMessage() . '</error>');
+      return Command::FAILURE;
+    }
+  }
+
+  /** @param non-empty-list<string> $command */
+  protected function runCompilerSession(array $command, string $workingDirectory): int
+  {
+    return ForegroundCompiler::run($command, $workingDirectory);
+  }
+
   protected function resolveProjectRoot(string $root): string
   {
     $root = trim($root);
@@ -185,14 +257,7 @@ class Serve extends Command
    */
   public function canOpenBrowser(): bool
   {
-    $output = new ConsoleOutput();
-
     if ($this->open === false) {
-      return false;
-    }
-
-    if (false === shell_exec("which sensible-browser")) {
-      $output->writeln("<error>Failed to find the sensible-browser command</error>", OutputInterface::VERBOSITY_VERBOSE);
       return false;
     }
 
@@ -292,11 +357,7 @@ class Serve extends Command
       $runtime = 'php';
     }
 
-    if (!in_array($runtime, self::SUPPORTED_RUNTIMES, true)) {
-      return null;
-    }
-
-    return $runtime === 'swoole' ? 'openswoole' : $runtime;
+    return ServerRuntime::tryFrom($runtime === 'swoole' ? 'openswoole' : $runtime)?->value;
   }
 
   protected function validateRuntimeAvailability(string $runtime): ?string
@@ -348,7 +409,7 @@ class Serve extends Command
   }
 
   /**
-   * @param array<string, mixed> $settings
+   * @param array<array-key, mixed> $settings
    */
   protected function validateOpenSwooleSettings(array $settings): ?string
   {
@@ -596,13 +657,13 @@ class Serve extends Command
 
   protected function resolveConsoleEntrypoint(): ?string
   {
-    $candidates = array_filter([
-      isset($_SERVER['argv'][0]) && is_string($_SERVER['argv'][0]) ? realpath($_SERVER['argv'][0]) ?: null : null,
-      realpath(__DIR__ . '/../../bin/assegai') ?: null,
-    ]);
+    $candidates = [
+      isset($_SERVER['argv'][0]) && is_string($_SERVER['argv'][0]) ? realpath($_SERVER['argv'][0]) : false,
+      realpath(__DIR__ . '/../../bin/assegai'),
+    ];
 
     foreach ($candidates as $candidate) {
-      if (is_string($candidate) && is_file($candidate)) {
+      if ($candidate !== false && is_file($candidate)) {
         return $candidate;
       }
     }

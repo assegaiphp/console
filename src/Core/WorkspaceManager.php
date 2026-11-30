@@ -4,6 +4,7 @@ namespace Assegai\Console\Core;
 
 use Assegai\Console\Installers\ComposerDependencyInstaller;
 use Assegai\Console\Installers\DatabaseInstaller;
+use Assegai\Console\Core\Schematics\Enumerations\ProjectLanguage;
 use Assegai\Console\Prompts\CliPrompt;
 use Assegai\Console\Util\Path;
 use Assegai\Console\Util\Text;
@@ -50,7 +51,7 @@ class WorkspaceManager
    * @param string|null $workingDirectory The working directory
    * @return int The command status
    */
-  public function init(?string &$projectName = null, ?string $workingDirectory = null): int
+  public function init(?string &$projectName = null, ?string $workingDirectory = null, ProjectLanguage $language = ProjectLanguage::PHP): int
   {
     $workingDirectory = $workingDirectory ?? getcwd();
     $templatePath = Path::getTemplatesDirectory();
@@ -157,9 +158,22 @@ class WorkspaceManager
         'psr-4' => [
           $namespace => 'src/'
         ]
-      ]
+      ],
+      'extra' => [
+        'assegai' => [
+          'appFactory' => 'app.php',
+          'rootModule' => rtrim($namespace, '\\') . '\\AppModule',
+        ],
+      ],
     ]);
     $targetComposerConfigPath = Path::join($projectDirectory, 'composer.json');
+
+    $assegaiConfig['sourceNamespace'] = rtrim($namespace, '\\');
+    $assegaiConfig['language'] = $language->value;
+    if (false === file_put_contents($targetAssegaiConfigPath, json_encode($assegaiConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL)) {
+      $this->output->writeln('<error>Failed to save authored source settings.</error>');
+      return Command::FAILURE;
+    }
 
     if (! file_put_contents($targetComposerConfigPath, json_encode($composerConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL) ) {
       $this->output->writeln("<error>\nFailed to create composer.json file</error>");
@@ -170,6 +184,18 @@ class WorkspaceManager
     if (($statusCode = $this->updateNamespace($projectDirectory, $namespace)) > 0) {
       $this->output->writeln("<error>\nFailed to update namespace in project files</error>");
       return $statusCode;
+    }
+
+    if ($language === ProjectLanguage::PPPHP) {
+      foreach (['AppModule', 'AppController'] as $className) {
+        $filename = Path::join($projectDirectory, 'src', $className . '.php');
+        $content = file_get_contents($filename);
+        if ($content === false || false === file_put_contents(substr($filename, 0, -4) . '.ppphp', $language->render($content)) || !unlink($filename)) {
+          $this->output->writeln('<error>Failed to render the ++PHP starter source.</error>');
+          return Command::FAILURE;
+        }
+      }
+      $this->output->writeln('<comment>AppService.php, startup and configuration retain native PHP bodies in this mixed project.</comment>');
     }
 
     try {
@@ -226,13 +252,7 @@ class WorkspaceManager
       $this->questionHelper,
       $this->projectPath ?? ''
     );
-    $dependencyInstaller = new ComposerDependencyInstaller(
-      $this->input,
-      $this->output,
-      $this->formatter,
-      $this->questionHelper,
-      $this->projectPath ?? ''
-    );
+    $dependencyInstaller = $this->createDependencyInstaller();
 
     // Run the database installer
     if ($status = $databaseInstaller->install()) {
@@ -244,6 +264,16 @@ class WorkspaceManager
     }
 
     return Command::SUCCESS;
+  }
+
+  public function refreshAutoload(): int
+  {
+    return $this->createDependencyInstaller()->refreshAutoload();
+  }
+
+  protected function createDependencyInstaller(): ComposerDependencyInstaller
+  {
+    return new ComposerDependencyInstaller($this->input, $this->output, $this->formatter, $this->questionHelper, $this->projectPath ?? '');
   }
 
 
@@ -382,7 +412,7 @@ class WorkspaceManager
    */
   private function updateNamespace(string $projectDirectory, string $namespace): int
   {
-    $filePaths = ['bootstrap.php', 'src/AppModule.php', 'src/AppController.php', 'src/AppService.php'];
+    $filePaths = ['bootstrap.php', 'app.php', 'src/AppModule.php', 'src/AppController.php', 'src/AppService.php'];
 
     if (file_exists(Path::join($projectDirectory, 'config', 'secure.php'))) {
       $filePaths[] = 'config/secure.php';

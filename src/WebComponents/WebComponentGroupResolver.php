@@ -2,6 +2,7 @@
 
 namespace Assegai\Console\WebComponents;
 
+use Assegai\Console\Core\SourceLayout;
 use Assegai\Console\Util\Path;
 use InvalidArgumentException;
 
@@ -26,7 +27,7 @@ final class WebComponentGroupResolver
       if ($selected !== []) {
         throw new InvalidArgumentException('No Web Component groups are configured.');
       }
-      return [new WebComponentGroup($workspace, null, [Path::join($workspace, 'src')],
+      return [new WebComponentGroup($workspace, null, [SourceLayout::load($workspace)->sourceDirectory],
         WebComponentConfig::getOutputPath($workspace), $cache, WebComponentConfig::getHotReloadPath($workspace))];
     }
 
@@ -54,7 +55,7 @@ final class WebComponentGroupResolver
       $inputs = $definition['sources'] ?? null;
       $output = $definition['output'] ?? null;
       if (!is_array($inputs) || !array_is_list($inputs) || $inputs === []
-        || !is_string($output) || !str_ends_with($output, '.js') || !is_string($marker)) {
+        || !is_string($output) || !str_ends_with($output, '.js')) {
         throw new InvalidArgumentException("Group $name requires source paths and a .js output path.");
       }
       $paths = [];

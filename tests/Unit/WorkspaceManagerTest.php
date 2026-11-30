@@ -137,6 +137,13 @@ describe('Workspace manager', function () {
       expect($composer['require']['php'])->toBe('^' . MIN_PHP_VERSION);
       expect($composer['require'][PACKAGE_NAME_CORE])->toBe('~0.11.1');
       expect($composer['autoload']['psr-4'])->toBe(['Acme\\BlogApi\\' => 'src/']);
+      expect($composer['extra']['assegai'])->toEqual([
+        'rootModule' => 'Acme\\BlogApi\\AppModule',
+        'appFactory' => 'app.php',
+      ]);
+      expect($config['sourceNamespace'])->toBe('Acme\\BlogApi');
+      expect($config['language'])->toBe('php');
+      expect(file_get_contents($workspace . '/my-blog-api/app.php'))->toContain('use Acme\\BlogApi\\AppModule;');
       expect(array_key_exists('Assegai\\App\\', $composer['autoload']['psr-4']))->toBeFalse();
       expect($readme)->toContain('This project was scaffolded with `assegai new`.');
       expect($readme)->toContain('assegai serve');

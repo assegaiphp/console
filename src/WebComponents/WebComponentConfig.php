@@ -69,7 +69,7 @@ final class WebComponentConfig
 
     $config['webComponents'] = [...$defaults, ...$webComponents];
 
-    if (is_array($defaults['hotReload']) && is_array($webComponents['hotReload'] ?? null)) {
+    if (is_array($webComponents['hotReload'] ?? null)) {
       $config['webComponents']['hotReload'] = [...$defaults['hotReload'], ...$webComponents['hotReload']];
     }
 

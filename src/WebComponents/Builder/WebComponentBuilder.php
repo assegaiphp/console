@@ -81,7 +81,7 @@ final class WebComponentBuilder
           return Command::FAILURE;
         }
         if (!$watch && $group->name === null && $item['components'] === []) {
-          return $this->writeManifest($item) ? Command::SUCCESS : Command::FAILURE;
+          return $this->writeManifest($item, verifyOutputs: false) ? Command::SUCCESS : Command::FAILURE;
         }
         $jobs[] = ['entry' => $group->entryFilename(), 'output' => $output, 'metafile' => $group->metafileFilename()];
         if (!$watch) {
@@ -160,10 +160,10 @@ final class WebComponentBuilder
   }
 
   /** @param array{group: WebComponentGroup, components: array<int, array{tag: string}>} $item */
-  private function writeManifest(array $item): bool
+  private function writeManifest(array $item, bool $verifyOutputs = true): bool
   {
     $metafile = $item['group']->metafileFilename();
-    if ($metafile !== null) {
+    if ($verifyOutputs) {
       $metadata = is_file($metafile) ? json_decode(file_get_contents($metafile) ?: '', true) : null;
       if (!is_array($metadata) || !is_array($metadata['inputs'] ?? null) || !is_array($metadata['outputs'] ?? null)) {
         throw new \RuntimeException('esbuild did not produce valid dependency metadata.');

@@ -9,17 +9,17 @@ use Assegai\Console\Tests\Mocks\MockOutput;
 
 it('returns pending migrations with sequential keys after filtering ran migrations', function () {
   $migrator = new class implements MigratorInterface {
-    public function up(?int $runs = null): int|false
+    public function up(?int $runs = null): int
     {
       return 0;
     }
 
-    public function down(?int $rollbacks = null): int|false
+    public function down(?int $rollbacks = null): int
     {
       return 0;
     }
 
-    public function reset(): int|false
+    public function reset(): int
     {
       return 0;
     }
@@ -29,7 +29,7 @@ it('returns pending migrations with sequential keys after filtering ran migratio
       return false;
     }
 
-    public function listAll(): array|false
+    public function listAll(): array
     {
       return [
         '20260605214410_create_users_table',
@@ -39,7 +39,7 @@ it('returns pending migrations with sequential keys after filtering ran migratio
       ];
     }
 
-    public function listRan(): array|false
+    public function listRan(): array
     {
       return [
         ['migration' => '20260605214410_create_users_table', 'ranAt' => '2026-06-08T11:27:19+00:00'],
@@ -47,7 +47,7 @@ it('returns pending migrations with sequential keys after filtering ran migratio
       ];
     }
 
-    public function listPending(): array|false
+    public function listPending(): array
     {
       return [];
     }

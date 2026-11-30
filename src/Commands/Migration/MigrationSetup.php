@@ -3,7 +3,6 @@
 namespace Assegai\Console\Commands\Migration;
 
 use Assegai\Console\Core\Database\Enumerations\DatabaseType;
-use Assegai\Console\Core\Database\Interfaces\SQLDatabaseConnectionInterface;
 use Assegai\Console\Core\Database\MariaDbDatabase;
 use Assegai\Console\Core\Database\MsSqlDatabase;
 use Assegai\Console\Core\Database\MySQLDatabase;
@@ -90,7 +89,6 @@ class MigrationSetup extends Command
       $output->writeln("<comment>The migrations directory already exists</comment>\n");
     }
 
-    /** @var SQLDatabaseConnectionInterface $database */
     $database = match ($databaseType) {
       DatabaseType::SQLITE->value => new SQLiteDatabase($databaseName, $input, $output),
       DatabaseType::POSTGRESQL->value => new PostgreSQLDatabase($databaseName, $input, $output),

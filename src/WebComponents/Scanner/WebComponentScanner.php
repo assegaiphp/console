@@ -2,6 +2,7 @@
 
 namespace Assegai\Console\WebComponents\Scanner;
 
+use Assegai\Console\Core\SourceLayout;
 use Assegai\Console\Util\Path;
 use Assegai\Console\Util\Text;
 use Assegai\Console\WebComponents\WebComponentConfig;
@@ -19,8 +20,9 @@ final class WebComponentScanner
    */
   public function scan(string $projectRoot, ?array $sources = null): array
   {
+    $projectRoot = realpath($projectRoot) ?: Path::normalize($projectRoot);
     $components = [];
-    foreach ($sources ?? [Path::join($projectRoot, 'src')] as $sourceDirectory) {
+    foreach ($sources ?? [SourceLayout::load($projectRoot)->sourceDirectory] as $sourceDirectory) {
       if ($sources !== null && is_link($sourceDirectory)) {
         throw new \InvalidArgumentException('Web Component sources cannot become symlinks during discovery.');
       }

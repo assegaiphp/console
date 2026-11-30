@@ -24,9 +24,9 @@ PHP];
    * @inheritDoc
    */
   #[Override]
-  public function finalizeBuild(): int
+  public function getModuleUpdates(): array
   {
-    return update_module_file([
+    return array_replace(parent::getModuleUpdates(), [
       'use' => ["$this->namespace\\{$this->properName}Module"],
       'imports' => ["{$this->properName}Module::class"],
     ]);

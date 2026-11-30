@@ -11,6 +11,12 @@
     "psr-4": {}
   },
   "authors": [],
+  "extra": {
+    "assegai": {
+      "appFactory": "app.php",
+      "rootModule": "Assegai\\App\\AppModule"
+    }
+  },
   "require": {
     "php": "^8.4",
     "ext-pdo": "*",

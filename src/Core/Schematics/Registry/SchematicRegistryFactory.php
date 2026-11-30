@@ -4,6 +4,7 @@ namespace Assegai\Console\Core\Schematics\Registry;
 
 use Assegai\Console\Util\Inspector;
 use Assegai\Console\Util\Path;
+use Assegai\Console\Util\ComposerManifest;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -23,7 +24,7 @@ class SchematicRegistryFactory
       return $registry;
     }
 
-    $workspaceAutoload = Path::join($directory, 'vendor', 'autoload.php');
+    $workspaceAutoload = ComposerManifest::autoloadFile($directory);
 
     if (is_file($workspaceAutoload)) {
       require_once $workspaceAutoload;

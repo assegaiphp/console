@@ -63,10 +63,7 @@ final class EsbuildRunner
     if (function_exists('pcntl_async_signals')) {
       $async = pcntl_async_signals(true);
       foreach ([SIGINT, SIGTERM] as $number) {
-        $handler = pcntl_signal_get_handler($number);
-        if (is_int($handler) || is_callable($handler)) {
-          $handlers[$number] = $handler;
-        }
+        $handlers[$number] = pcntl_signal_get_handler($number);
         pcntl_signal($number, static function (int $number) use (&$signal): void { $signal = $number; });
       }
     }
@@ -120,7 +117,7 @@ final class EsbuildRunner
         foreach ($processes as $process) {
           $status = proc_get_status($process);
           if (!$status['running']) {
-            $exitCode = is_int($status['exitcode']) && $status['exitcode'] >= 0
+            $exitCode = $status['exitcode'] >= 0
               ? $status['exitcode']
               : Command::FAILURE;
             break 2;

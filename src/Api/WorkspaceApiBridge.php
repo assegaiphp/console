@@ -2,6 +2,8 @@
 
 namespace Assegai\Console\Api;
 
+use Assegai\Console\Core\ApplicationMetadata;
+use Assegai\Console\Core\SourceLayout;
 use Assegai\Console\Util\ComposerManifest;
 use Assegai\Console\Util\Path;
 use RuntimeException;
@@ -74,6 +76,10 @@ class WorkspaceApiBridge
 
   public function resolveRootModuleClass(): string
   {
+    $declaredRootModule = ApplicationMetadata::rootModule($this->workspace);
+    if ($declaredRootModule !== null) {
+      return $declaredRootModule;
+    }
     $this->loadWorkspaceAutoload();
     $bootstrapFile = Path::join($this->workspace, BOOTSTRAP_FILE);
 
@@ -106,10 +112,10 @@ class WorkspaceApiBridge
       return;
     }
 
-    $autoloadFile = Path::join($this->workspace, 'vendor', 'autoload.php');
+    $autoloadFile = ComposerManifest::autoloadFile($this->workspace);
 
     if (!is_file($autoloadFile)) {
-      throw new RuntimeException('This project is missing vendor/autoload.php. Run composer install first.');
+      throw new RuntimeException('This project is missing its configured Composer autoloader. Run composer install first.');
     }
 
     require_once $autoloadFile;
@@ -173,9 +179,9 @@ class WorkspaceApiBridge
 
   private function resolveRootModuleFromSource(): ?string
   {
-    $appModuleFile = Path::join($this->workspace, 'src', 'AppModule.php');
+    $appModuleFile = SourceLayout::load($this->workspace)->findSourceFile('AppModule');
 
-    if (!is_file($appModuleFile)) {
+    if ($appModuleFile === null) {
       return null;
     }
 

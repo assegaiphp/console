@@ -2,10 +2,8 @@
 
 namespace Assegai\Console\Core\Schematics\Registry;
 
-use Assegai\Console\Util\Config\ComposerConfig;
-use Assegai\Console\Util\Config\ProjectConfig;
+use Assegai\Console\Core\SourceLayout;
 use Assegai\Console\Util\Path;
-use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -18,6 +16,7 @@ class SchematicContext
   private string $baseNamespace;
   private string $sourceRoot;
   private bool $flat;
+  public private(set) SourceLayout $sourceLayout;
 
   public function __construct(
     public readonly InputInterface $input,
@@ -29,9 +28,18 @@ class SchematicContext
   {
     $this->workspace = Path::normalize($directory);
     $this->requestedName = trim(str_replace('\\', '/', (string) ($requestedName ?? '')), '/');
+    if ($this->requestedName !== '') {
+      SourceLayout::validateRelativePath($this->requestedName);
+    }
     $this->baseName = $this->requestedName === '' ? '' : basename($this->requestedName);
 
-    [$this->baseNamespace, $this->sourceRoot] = $this->resolveWorkspaceDefaults();
+    $language = $this->getOption('language');
+    if ($language !== null && !is_string($language)) {
+      throw new \RuntimeException('The source language must be php or ppphp.');
+    }
+    $this->sourceLayout = SourceLayout::load($this->workspace, $language);
+    $this->baseNamespace = $this->sourceLayout->namespace;
+    $this->sourceRoot = $this->sourceLayout->sourceRoot;
     $this->subdirectory = $this->resolveSubdirectory();
     $this->flat = (bool) $this->getOption('flat', false);
   }
@@ -132,54 +140,18 @@ class SchematicContext
       $this->sourceRoot,
       $this->getArgumentValues(),
       $this->getOptionValues(),
-    );
-  }
-
-  /**
-   * @return array{0: string, 1: string}
-   */
-  private function resolveWorkspaceDefaults(): array
-  {
-    $baseNamespace = DEFAULT_NAMESPACE;
-    $sourceRoot = 'src';
-
-    $projectConfig = new ProjectConfig($this->input, $this->output, $this->workspace);
-
-    if ($projectConfig->load() === Command::SUCCESS) {
-      $loadedSourceRoot = $projectConfig->get('sourceRoot', $sourceRoot);
-
-      if (is_string($loadedSourceRoot) && $loadedSourceRoot !== '') {
-        $sourceRoot = trim($loadedSourceRoot, '/');
-      }
-    }
-
-    $composerConfig = new ComposerConfig($this->input, $this->output, $this->workspace);
-
-    if ($composerConfig->load() !== Command::SUCCESS) {
-      return [$baseNamespace, $sourceRoot];
-    }
-
-    $namespaces = $composerConfig->get('autoload.psr-4', []);
-
-    if (! is_array($namespaces)) {
-      return [$baseNamespace, $sourceRoot];
-    }
-
-    foreach ($namespaces as $namespace => $path) {
-      if ($path === $sourceRoot . '/' || $path === $sourceRoot) {
-        $baseNamespace = rtrim((string) $namespace, '\\');
-        break;
-      }
-    }
-
-    return [$baseNamespace, $sourceRoot];
+    ) + [
+      '__LANGUAGE__' => $this->sourceLayout->language->value,
+      '__SOURCE_EXTENSION__' => $this->sourceLayout->language->extension(),
+    ];
   }
 
   private function resolveSubdirectory(): string
   {
-    $pathOption = trim(str_replace('\\', '/', (string) $this->getOption('path', '')), '/');
+    $pathOption = str_replace('\\', '/', (string) $this->getOption('path', ''));
 
-    if ($pathOption !== '') {
+    if ($pathOption !== '' && $pathOption !== '.') {
+      SourceLayout::validateRelativePath($pathOption);
       return $this->normalizeOutputPath($pathOption);
     }
 

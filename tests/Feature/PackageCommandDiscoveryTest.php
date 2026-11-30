@@ -88,6 +88,17 @@ function removePackageDiscoveryWorkspace(string $directory): void
 }
 
 describe('ApplicationFactory package command discovery', function () {
+  it('rejects malformed argv before loading authored extensions', function () {
+    $workspace = createPackageDiscoveryWorkspace();
+    file_put_contents($workspace . '/vendor/autoload.php', '<?php throw new LogicException("Authored discovery must not run.");');
+    try {
+      expect(fn() => ApplicationFactory::create($workspace, ['assegai', 'test', []]))
+        ->toThrow(InvalidArgumentException::class, 'CLI arguments must be strings.');
+    } finally {
+      removePackageDiscoveryWorkspace($workspace);
+    }
+  });
+
   it('does not expose internal release tooling as public commands', function () {
     $workspace = sys_get_temp_dir() . '/' . uniqid('command-surface-', true);
 

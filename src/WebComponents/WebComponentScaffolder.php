@@ -2,6 +2,7 @@
 
 namespace Assegai\Console\WebComponents;
 
+use Assegai\Console\Core\SourceLayout;
 use Assegai\Console\Util\Path;
 use Assegai\Console\Util\Text;
 use Symfony\Component\Console\Command\Command;
@@ -9,8 +10,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 final class WebComponentScaffolder
 {
-  private const string RUNTIME_DIRECTORY = 'src/WebComponents/runtime';
-
   private final function __construct()
   {
   }
@@ -93,7 +92,8 @@ final class WebComponentScaffolder
 
   public static function getRuntimeDirectory(string $workspace): string
   {
-    return Path::join($workspace, self::RUNTIME_DIRECTORY);
+    $layout = SourceLayout::load($workspace);
+    return $layout->destination($layout->sourceRoot . '/WebComponents/runtime');
   }
 
   public static function getRuntimeImportPath(string $workspace, string $componentFilename): string

@@ -25,7 +25,7 @@ if (!isset($_GET['path']) || $_GET['path'] === '') {
   $_GET['path'] = trim($requestPath, '/');
 }
 
-require_once './bootstrap.php';
+require_once __DIR__ . '/bootstrap.php';
 
 function assegai_resolve_public_asset_path(string $publicDirectory, string $requestPath): string|false
 {

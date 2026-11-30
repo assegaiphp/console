@@ -69,6 +69,35 @@ describe('ComposerManifest', function () {
       ->toThrow(RuntimeException::class, 'review');
   })->with(['^0.10 || ^0.12', '>=0.10.2 <0.11.5', 'dev-main']);
 
+  it('resolves Composer-owned default, contained and external dependency directories', function () {
+    $workspace = createComposerManifestWorkspace([]);
+    try {
+      expect(ComposerManifest::autoloadFile($workspace))->toBe(realpath($workspace) . '/vendor/autoload.php');
+      ComposerManifest::save($workspace, ['config' => ['vendor-dir' => 'dependencies/vendor']]);
+      expect(ComposerManifest::vendorDirectory($workspace))->toBe(realpath($workspace) . '/dependencies/vendor');
+      $external = dirname(realpath($workspace) ?: $workspace) . '/shared-vendor';
+      ComposerManifest::save($workspace, ['config' => ['vendor-dir' => $external]]);
+      expect(ComposerManifest::autoloadFile($workspace))->toBe($external . '/autoload.php');
+      ComposerManifest::save($workspace, ['config' => ['vendor-dir' => '../shared-vendor']]);
+      expect(ComposerManifest::vendorDirectory($workspace))->toBe($external);
+    } finally {
+      deleteComposerManifestWorkspace($workspace);
+    }
+  });
+
+  it('rejects malformed or unsafe explicit dependency directories', function (mixed $directory) {
+    $workspace = createComposerManifestWorkspace(['config' => ['vendor-dir' => $directory]]);
+    try {
+      expect(fn() => ComposerManifest::vendorDirectory($workspace))->toThrow(RuntimeException::class);
+    } finally {
+      deleteComposerManifestWorkspace($workspace);
+    }
+  })->with([
+    'empty' => [''], 'null' => [null], 'boolean' => [false], 'array' => [['vendor']],
+    'URL' => ['https://example.test/vendor'], 'stream' => ['php://memory'], 'control' => ["vendor\0"],
+    'project' => ['.'], 'ancestor' => ['..'], 'root' => ['/'],
+  ]);
+
   it('resolves the workspace source namespace from composer autoload metadata', function () {
     $workspace = createComposerManifestWorkspace([
       'autoload' => [

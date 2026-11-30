@@ -2,6 +2,8 @@
 
 namespace Assegai\Console\Core\Packages;
 
+use Assegai\Console\Core\ApplicationMetadata;
+use Assegai\Console\Core\SourceLayout;
 use Assegai\Console\Util\Path;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -10,6 +12,15 @@ class RootModuleIntegrator
 {
   public static function resolveRootModuleFilename(string $workspace): ?string
   {
+    $layout = SourceLayout::load($workspace);
+    $rootModule = ApplicationMetadata::rootModule($workspace);
+    if ($rootModule !== null) {
+      $filename = $layout->classFile($rootModule);
+      if ($filename === null) {
+        throw new \RuntimeException('The declared root module is missing from the authored source tree: ' . $rootModule);
+      }
+      return substr($filename, strlen($layout->sourceDirectory) + 1);
+    }
     $bootstrapFile = Path::join($workspace, BOOTSTRAP_FILE);
 
     if (is_file($bootstrapFile)) {
@@ -25,9 +36,7 @@ class RootModuleIntegrator
       }
     }
 
-    $defaultRootModule = Path::join($workspace, 'src', 'AppModule.php');
-
-    return is_file($defaultRootModule) ? 'AppModule' : null;
+    return $layout->findSourceFile('AppModule') !== null ? 'AppModule' : null;
   }
 
   /**

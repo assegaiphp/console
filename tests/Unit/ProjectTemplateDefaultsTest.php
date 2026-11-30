@@ -3,6 +3,15 @@
 use Assegai\Console\Core\ProjectTemplateDefaults;
 
 describe('Project template defaults', function () {
+  it('does not invent startup identity or an authored namespace for legacy projects', function () {
+    $composer = ProjectTemplateDefaults::hydrateComposerConfig(['name' => 'acme/legacy']);
+    $project = ProjectTemplateDefaults::hydrateAssegaiConfig(['sourceRoot' => 'app']);
+    expect($composer['extra']['assegai'] ?? [])->not->toHaveKeys(['appFactory', 'rootModule']);
+    expect($project)->not->toHaveKey('sourceNamespace');
+    $existing = ['extra' => ['assegai' => ['appFactory' => 'custom.php', 'rootModule' => 'Acme\\CustomModule']]];
+    expect(ProjectTemplateDefaults::hydrateComposerConfig($existing)['extra'])->toBe($existing['extra']);
+    expect(ProjectTemplateDefaults::hydrateAssegaiConfig(['sourceNamespace' => 'Acme\\Custom'])['sourceNamespace'])->toBe('Acme\\Custom');
+  });
   it('includes the current assegai.json defaults for new projects', function () {
     $config = ProjectTemplateDefaults::loadAssegaiConfig();
 

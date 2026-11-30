@@ -1,6 +1,8 @@
 <?php
 
 use Assegai\Console\Core\Database\Enumerations\DatabaseType;
+use Assegai\Console\Core\SourceLayout;
+use Assegai\Console\Core\Packages\RootModuleIntegrator;
 use Assegai\Console\Prompts\CliPrompt;
 use Assegai\Console\Util\Config\AppConfig;
 use Assegai\Console\Util\Config\ProjectConfig;
@@ -246,11 +248,16 @@ if (!function_exists('update_module_file')) {
     function update_module_file(array $data, string $filename = 'AppModule', ?OutputInterface $output = null): int
     {
         $output ??= new ConsoleOutput(formatter: new OutputFormatter());
-        $filename = preg_replace('/.php$/', '', $filename) ?? throw new RuntimeException("Failed to remove .php from $filename.");
-        $filename = Path::join(getcwd() ?: '', 'src', $filename) . '.php';
+        $workspace = getcwd() ?: '';
+        $layout = SourceLayout::load($workspace);
+        if ($filename === 'AppModule') {
+            $filename = RootModuleIntegrator::resolveRootModuleFilename($workspace) ?? $filename;
+        }
+        $relativeFilename = $filename;
+        $filename = $layout->findSourceFile($filename);
 
-        if (!file_exists($filename)) {
-            $output->writeln("<error>File $filename does not exist.</error>");
+        if ($filename === null) {
+            $output->writeln("<error>Module $relativeFilename does not exist in the authored source tree.</error>");
             return Command::FAILURE;
         }
 
@@ -296,7 +303,7 @@ if (!function_exists('update_module_file')) {
         $bytes = file_put_contents($filename, $contents) ?: throw new RuntimeException("Failed to write file $filename.");
 
         $bytes = format_bytes(abs($bytes - $originalBytes));
-        $relativeFilename = str_replace(Path::join((getcwd() ?: ''), 'src') . DIRECTORY_SEPARATOR, '', $filename);
+        $relativeFilename = substr($filename, strlen($layout->sourceDirectory) + 1);
 
         if ((int)$bytes > 0) {
             $output->writeln("<fg=bright-blue>UPDATE</> $relativeFilename ($bytes)");
@@ -341,14 +348,12 @@ if (!function_exists('append_module_use_statements')) {
         if (false !== preg_match_all('/^use\s+[^;]+;$/m', $contents, $useMatches, PREG_OFFSET_CAPTURE) && !empty($useMatches[0])) {
             $lastUse = end($useMatches[0]);
 
-            if ($lastUse !== false) {
-                return substr_replace(
-                    $contents,
-                    $newline . $renderedImports,
-                    $lastUse[1] + strlen($lastUse[0]),
-                    0
-                );
-            }
+            return substr_replace(
+                $contents,
+                $newline . $renderedImports,
+                $lastUse[1] + strlen($lastUse[0]),
+                0
+            );
         }
 
         $namespaceMatch = [];

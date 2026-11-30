@@ -76,12 +76,12 @@ final class WebComponentHotReloadState
 
   private function getFilename(): string
   {
-    return Path::join($this->workspace, $this->group?->hotReloadPath ?? WebComponentConfig::getHotReloadPath($this->workspace));
+    return Path::join($this->workspace, $this->group->hotReloadPath ?? WebComponentConfig::getHotReloadPath($this->workspace));
   }
 
   private function getBundleUrl(): string
   {
-    $path = '/' . ltrim($this->group?->output ?? WebComponentConfig::getOutputPath($this->workspace), '/');
+    $path = '/' . ltrim($this->group->output ?? WebComponentConfig::getOutputPath($this->workspace), '/');
 
     if (str_starts_with($path, '/public/')) {
       return substr($path, strlen('/public'));
@@ -141,7 +141,7 @@ final class WebComponentHotReloadState
 
   private function resolveBundleVersion(): ?string
   {
-    $bundleFilename = Path::join($this->workspace, $this->group?->output ?? WebComponentConfig::getOutputPath($this->workspace));
+    $bundleFilename = Path::join($this->workspace, $this->group->output ?? WebComponentConfig::getOutputPath($this->workspace));
 
     if (!is_file($bundleFilename)) {
       return null;
@@ -149,7 +149,7 @@ final class WebComponentHotReloadState
 
     $hash = hash_file('sha1', $bundleFilename);
 
-    return is_string($hash) && $hash !== ''
+    return $hash !== false
       ? $hash
       : null;
   }

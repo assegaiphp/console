@@ -128,33 +128,32 @@ class Generate extends Command
       }
     }
 
-    $context = new SchematicContext(
-      input: $input,
-      output: $output,
-      definition: $definition,
-      directory: $this->workingDirectory,
-      requestedName: $this->resolveRequestedName($definition, $input),
-    );
-
     try {
+      $context = new SchematicContext(
+        input: $input,
+        output: $output,
+        definition: $definition,
+        directory: $this->workingDirectory,
+        requestedName: $this->resolveRequestedName($definition, $input),
+      );
       $this->schematic = $definition->createSchematic($context);
-    } catch (RuntimeException $exception) {
+      if (Command::SUCCESS !== $this->schematic->prepareBuild()) {
+        $output->writeln('<error>Failed to prepare the build</error>');
+        return Command::FAILURE;
+      }
+
+      if (Command::SUCCESS !== $this->schematic->build()) {
+        $output->writeln('<error>Failed to build the schematic</error>');
+        return Command::FAILURE;
+      }
+
+      if (Command::SUCCESS !== $this->schematic->finalizeBuild()) {
+        $output->writeln('<error>Failed to finalize the build</error>');
+        return Command::FAILURE;
+      }
+
+    } catch (RuntimeException|\JsonException $exception) {
       $output->writeln(sprintf('<error>%s</error>', $exception->getMessage()));
-      return Command::FAILURE;
-    }
-
-    if (Command::SUCCESS !== $this->schematic->prepareBuild()) {
-      $output->writeln('<error>Failed to prepare the build</error>');
-      return Command::FAILURE;
-    }
-
-    if (Command::SUCCESS !== $this->schematic->build()) {
-      $output->writeln('<error>Failed to build the schematic</error>');
-      return Command::FAILURE;
-    }
-
-    if (Command::SUCCESS !== $this->schematic->finalizeBuild()) {
-      $output->writeln('<error>Failed to finalize the build</error>');
       return Command::FAILURE;
     }
 
@@ -226,6 +225,12 @@ class Generate extends Command
         null,
       ),
       new InputOption(
+        'language',
+        null,
+        InputOption::VALUE_REQUIRED,
+        'The authored source language: php or ppphp (defaults to workspace language).',
+      ),
+      new InputOption(
         'wc',
         null,
         InputOption::VALUE_NONE,
@@ -258,6 +263,12 @@ class Generate extends Command
       InputOption::VALUE_REQUIRED,
       'The source-relative path to place generated files in.',
       '',
+    ));
+    $inputDefinition->addOption(new InputOption(
+      'language',
+      null,
+      InputOption::VALUE_REQUIRED,
+      'The authored source language: php or ppphp (defaults to workspace language).',
     ));
     $inputDefinition->addOption(new InputOption(
       'flat',
