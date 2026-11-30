@@ -348,14 +348,12 @@ if (!function_exists('append_module_use_statements')) {
         if (false !== preg_match_all('/^use\s+[^;]+;$/m', $contents, $useMatches, PREG_OFFSET_CAPTURE) && !empty($useMatches[0])) {
             $lastUse = end($useMatches[0]);
 
-            if ($lastUse !== false) {
-                return substr_replace(
-                    $contents,
-                    $newline . $renderedImports,
-                    $lastUse[1] + strlen($lastUse[0]),
-                    0
-                );
-            }
+            return substr_replace(
+                $contents,
+                $newline . $renderedImports,
+                $lastUse[1] + strlen($lastUse[0]),
+                0
+            );
         }
 
         $namespaceMatch = [];

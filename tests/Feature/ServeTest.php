@@ -99,6 +99,7 @@ function createCompiledServeOptions(string $workspace): array
 describe('Serve', function () {
   it('rejects numeric OpenSwoole settings keys', function () {
     $command = new class extends Serve {
+      /** @param array<array-key, mixed> $settings */
       public function inspectSettings(array $settings): ?string
       {
         return $this->validateOpenSwooleSettings($settings);
@@ -317,6 +318,7 @@ describe('Serve', function () {
         /** @var array<int, mixed> */
         public array $calls = [];
 
+        /** @return resource|false */
         protected function startWebComponentWatchProcess(string $root, \Symfony\Component\Console\Output\OutputInterface $output): mixed
         {
           $this->calls[] = ['type' => 'watch', 'root' => $root];
@@ -410,6 +412,7 @@ describe('Serve', function () {
         /** @var array<int, mixed> */
         public array $calls = [];
 
+        /** @return resource|false */
         protected function startWebComponentWatchProcess(string $root, \Symfony\Component\Console\Output\OutputInterface $output): mixed
         {
           $this->calls[] = ['type' => 'watch', 'root' => $root];
@@ -710,17 +713,19 @@ describe('Serve', function () {
 
   it('hands explicit compiled development to one foreground engine before authored API export or native serving', function (?string $timeout) {
     if (!function_exists('pcntl_exec')) {
-      $this->markTestSkipped('POSIX foreground handoff fixture.');
+      \PHPUnit\Framework\TestCase::markTestSkipped('POSIX foreground handoff fixture.');
     }
     $workspace = createServeWorkspace();
     try {
-      $config = json_decode(file_get_contents($workspace . '/assegai.json'), true, flags: JSON_THROW_ON_ERROR);
+      $json = file_get_contents($workspace . '/assegai.json');
+      $config = json_decode($json === false ? '' : $json, true, flags: JSON_THROW_ON_ERROR);
       $config['apiDocs']['exportOnServe'] = true;
       file_put_contents($workspace . '/assegai.json', json_encode($config, JSON_THROW_ON_ERROR));
       $compiler = createDevelopmentCompilerFixture($workspace);
       $options = createCompiledServeOptions($workspace);
       if ($timeout !== null) $options['--build-timeout'] = $timeout;
       $command = new class extends Serve {
+        /** @var array{}|array{non-empty-list<string>, string} */
         public array $engineArguments = [];
         protected function runCompilerSession(array $command, string $workingDirectory): int
         {
@@ -738,13 +743,12 @@ describe('Serve', function () {
       };
       $tester = new CommandTester($command);
       expect($tester->execute(['--root' => $workspace, '--dev' => true, '--compiler' => $compiler, '--open' => true, ...$options]))->toBe(17);
-      expect($command->engineArguments[1])->toBe($workspace)
-        ->and($command->engineArguments[0])->toBe([
+      expect($command->engineArguments)->toBe([[
           PHP_BINARY, $compiler, 'dev', '--framework=assegai', '--working-directory=' . $workspace,
           '--console-entrypoint=' . realpath(__DIR__ . '/../../bin/assegai'), '--php=' . PHP_BINARY,
           '--runtime=php', '--host=127.0.0.1', '--port=5050',
           ...array_map(static fn(string $key, string $value): string => $key . '=' . $value, array_keys($options), array_values($options)), '--open',
-        ])->and($tester->getDisplay())->not->toContain('listening');
+        ], $workspace])->and($tester->getDisplay())->not->toContain('listening');
     } finally {
       deleteServeWorkspace($workspace);
       deleteServeWorkspace($workspace . '.runtime');
@@ -818,10 +822,12 @@ describe('Serve', function () {
     try {
       $options = createCompiledServeOptions($workspace);
       $compiler = createDevelopmentCompilerFixture($workspace, ['runtimes' => ['openswoole']]);
-      $config = json_decode(file_get_contents($workspace . '/assegai.json'), true, flags: JSON_THROW_ON_ERROR);
+      $json = file_get_contents($workspace . '/assegai.json');
+      $config = json_decode($json === false ? '' : $json, true, flags: JSON_THROW_ON_ERROR);
       $config['development']['server']['openBrowser'] = true;
       file_put_contents($workspace . '/assegai.json', json_encode($config, JSON_THROW_ON_ERROR));
       $command = new class extends Serve {
+        /** @var list<string> */
         public array $engineArguments = [];
         protected function runCompilerSession(array $command, string $workingDirectory): int
         {
@@ -843,7 +849,7 @@ describe('Serve', function () {
   });
 
   it('hands the real prototype to the engine without authored autoload or a first build', function (bool $brokenAutoload) {
-    if (!function_exists('pcntl_exec')) $this->markTestSkipped('POSIX foreground handoff fixture.');
+    if (!function_exists('pcntl_exec')) \PHPUnit\Framework\TestCase::markTestSkipped('POSIX foreground handoff fixture.');
     $workspace = createServeWorkspace();
     try {
       $prototype = dirname(__DIR__, 2) . '/templates';
@@ -863,9 +869,13 @@ describe('Serve', function () {
       $privateHash = hash_file('sha256', $options['--environment']);
       $compiler = createDevelopmentCompilerFixture($workspace);
       // A protocol receiver only. No application, framework, build or server is substituted.
-      file_put_contents($compiler, str_replace('<?php ', '<?php if (($argv[2] ?? null) !== "--capabilities") { echo json_encode(["argv" => $argv, "cwd" => getcwd(), "php" => PHP_BINARY]); exit(17); } ', file_get_contents($compiler)));
+      $script = file_get_contents($compiler);
+      if ($script === false) {
+        throw new RuntimeException('Cannot read the compiler fixture.');
+      }
+      file_put_contents($compiler, str_replace('<?php ', '<?php if (($argv[2] ?? null) !== "--capabilities") { echo json_encode(["argv" => $argv, "cwd" => getcwd(), "php" => PHP_BINARY]); exit(17); } ', $script));
       $arguments = array_map(static fn(string $key, string $value): string => $key . '=' . $value, array_keys($options), array_values($options));
-      $entrypoint = realpath(dirname(__DIR__, 2) . '/bin/assegai');
+      $entrypoint = realpath(dirname(__DIR__, 2) . '/bin/assegai') ?: throw new RuntimeException('Cannot resolve the Console entrypoint.');
       $environment = getenv();
       $environment['ASSEGAI_NO_UPDATE_CHECK'] = '1';
       $result = (new ProcessRunner())->run([PHP_BINARY, '-d', 'memory_limit=128M', $entrypoint,

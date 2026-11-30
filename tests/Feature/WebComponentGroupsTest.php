@@ -267,7 +267,7 @@ PHP);
 it('rejects invalid group ownership before writing artifacts', function (string $case) {
   $groups = componentGroups();
   if ($case === 'overlap') { $groups['site']['sources'] = ['src/WebComponents']; }
-  if ($case === 'same-output') { $groups['site']['output'] = $groups['sandbox']['output']; }
+  if ($case === 'same-output') { $groups['site']['output'] = $groups['sandbox']['output'] ?? throw new RuntimeException('Missing sandbox output.'); }
   if ($case === 'traversal') { $groups['site']['output'] = '../escaped.js'; }
   if ($case === 'source-output') { $groups['site']['output'] = 'src/WebComponents/UI/site.js'; }
   if ($case === 'unknown-key') { $groups['site']['entry'] = 'something.ts'; }

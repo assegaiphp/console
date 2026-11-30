@@ -49,7 +49,9 @@ abstract class AbstractAttributePropertiesFormatter implements FormatterInterfac
     {
       $propertyNames = $matches[1];
       $matchingIndex = array_search($this->propertyName, $propertyNames);
-      $this->values = explode(',', $matches[2][$matchingIndex]);
+      if ($matchingIndex !== false) {
+        $this->values = explode(',', $matches[2][$matchingIndex]);
+      }
     }
 
     return $this->values;

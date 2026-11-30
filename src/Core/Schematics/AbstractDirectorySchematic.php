@@ -133,7 +133,7 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
         $outputStructure = $this->resolveContent($outputStructure);
 
         $this->totalWrites = 0;
-        if (!$this->writeFiles($this->getRootDirectoryPath(), $outputStructure)) {
+        if (!$this->writeFiles($this->getRootDirectoryPath(), $outputStructure, $this->totalWrites)) {
             $this->output->writeln(sprintf('<error>Failed to write output for %s</error>', $this->path), OutputInterface::VERBOSITY_VERBOSE);
             return Command::FAILURE;
         }
@@ -224,9 +224,10 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
      *
      * @param string $workingDirectory The working directory
      * @param array<string, array<string, mixed>|string> $directoryStructure The directory structure
+     * @param int $totalWrites The number of files written so far
      * @return bool Returns true if the output was written successfully, false otherwise
      */
-    private function writeFiles(string $workingDirectory, array $directoryStructure): bool
+    private function writeFiles(string $workingDirectory, array $directoryStructure, int &$totalWrites): bool
     {
         if (!file_exists($workingDirectory)) {
             if (false === mkdir($workingDirectory, 0755, true)) {
@@ -244,7 +245,7 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
                 substr($workingDirectory, strlen($this->getSourceLayout()->workspace) + 1) . '/' . $name,
             );
             if (is_array($content)) {
-                if (!$this->writeFiles($path, $content)) {
+                if (!$this->writeFiles($path, $content, $totalWrites)) {
                     $this->output->writeln("<error>Failed creating directory $path</error>");
                     return false;
                 }
@@ -256,7 +257,7 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
                     $this->output->writeln("<error>Failed creating file $path</error>");
                     return false;
                 }
-                $this->totalWrites++;
+                $totalWrites++;
 
                 $bytes = format_bytes($bytes);
 

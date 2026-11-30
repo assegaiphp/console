@@ -3,6 +3,7 @@
 use Assegai\Console\Api\ApiFormat;
 use Assegai\Console\Api\SelectedApiExport;
 
+/** @param array<string, mixed> $overrides */
 function selectedApiResponse(array $overrides = []): string
 {
   $contents = '{"openapi":"3.1.0","info":{"title":"Selected"},"paths":{}}' . PHP_EOL;

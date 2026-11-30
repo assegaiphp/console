@@ -42,7 +42,7 @@ class SchematicRegistry
         throw new RuntimeException(sprintf(
           'Schematic alias collision for "%s" between %s and %s.',
           $alias,
-          $existing?->source ?? $this->aliases[$alias],
+          $existing->source ?? $this->aliases[$alias],
           $definition->source,
         ));
       }

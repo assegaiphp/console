@@ -108,13 +108,8 @@ class SchematicManifestLoader
           return new DeclarativeSchematic($context);
         }
 
-        $handler = $metadata['handler'] ?? null;
-
-        if (!is_array($handler)) {
-          throw new RuntimeException('Custom schematic handler metadata is missing.');
-        }
-
-        $handlerFile = $handler['file'] ?? null;
+        $handler = $metadata['handler'];
+        $handlerFile = $handler['file'];
 
         if (is_string($handlerFile) && $handlerFile !== '') {
           require_once SchematicTemplateVariables::replace(

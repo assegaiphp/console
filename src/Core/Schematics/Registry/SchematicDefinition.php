@@ -13,7 +13,7 @@ class SchematicDefinition
    * @param SchematicArgumentDefinition[] $arguments
    * @param SchematicOptionDefinition[] $options
    * @param array<string, mixed> $metadata
-   * @param Closure(SchematicContext): SchematicInterface $factory
+   * @param Closure(SchematicContext): mixed $factory The result is checked when the factory is invoked.
    */
   public function __construct(
     public string $name,

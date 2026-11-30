@@ -97,7 +97,7 @@ class ListWebComponents extends Command
 
     return array_map(
       fn(array $component): string => $this->formatComponentLine($component, $tagColumnWidth),
-      $components,
+      array_values($components),
     );
   }
 
@@ -109,12 +109,10 @@ class ListWebComponents extends Command
    */
   private function getTagColumnWidth(array $components): int
   {
-    $longestTagWidth = max(array_map(
+    return max([self::MINIMUM_TAG_COLUMN_WIDTH, ...array_map(
       static fn(array $component): int => strlen($component['tag']),
       $components,
-    ));
-
-    return max(self::MINIMUM_TAG_COLUMN_WIDTH, $longestTagWidth);
+    )]);
   }
 
   /**

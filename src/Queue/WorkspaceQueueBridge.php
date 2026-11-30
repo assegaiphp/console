@@ -457,7 +457,7 @@ class WorkspaceQueueBridge
     while ($stack !== []) {
       $moduleClass = array_pop($stack);
 
-      if (!is_string($moduleClass) || isset($visited[$moduleClass]) || !class_exists($moduleClass)) {
+      if (isset($visited[$moduleClass]) || !class_exists($moduleClass)) {
         continue;
       }
 

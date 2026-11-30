@@ -55,7 +55,7 @@ final class WebComponentGroupResolver
       $inputs = $definition['sources'] ?? null;
       $output = $definition['output'] ?? null;
       if (!is_array($inputs) || !array_is_list($inputs) || $inputs === []
-        || !is_string($output) || !str_ends_with($output, '.js') || !is_string($marker)) {
+        || !is_string($output) || !str_ends_with($output, '.js')) {
         throw new InvalidArgumentException("Group $name requires source paths and a .js output path.");
       }
       $paths = [];

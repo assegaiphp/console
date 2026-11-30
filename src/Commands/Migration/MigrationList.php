@@ -5,7 +5,6 @@ namespace Assegai\Console\Commands\Migration;
 use Assegai\Console\Core\Database\Enumerations\DatabaseType;
 use Assegai\Console\Core\Migrations\Enumerations\MigrationListerType;
 use Assegai\Console\Core\Migrations\Interfaces\MigrationListerInterface;
-use Assegai\Console\Core\Migrations\Interfaces\MigratorInterface;
 use Assegai\Console\Core\Migrations\MariaDbDatabaseMigrator;
 use Assegai\Console\Core\Migrations\MsSqlDatabaseMigrator;
 use Assegai\Console\Core\Migrations\MySQLDatabaseMigrator;
@@ -87,7 +86,6 @@ HELP);
       return Command::FAILURE;
     }
 
-    /** @var MigratorInterface $migrator */
     $migrator = match ($databaseType) {
       DatabaseType::MYSQL => new MySQLDatabaseMigrator($databaseName, $input, $output),
       DatabaseType::MARIADB => new MariaDbDatabaseMigrator($databaseName, $input, $output),
