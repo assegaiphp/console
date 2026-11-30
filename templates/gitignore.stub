@@ -1,6 +1,5 @@
 .vscode
 .idea
-.htaccess
 .env
 .env.*
 !.env.example

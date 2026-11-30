@@ -315,22 +315,16 @@ describe('New project defaults', function () {
     expect(str_contains($rendered, 'Database installation complete\n'))->toBeFalse();
   });
 
-  it('ships a front controller that short-circuits safe public assets before bootstrapping PHP routing', function () {
+  it('routes requests through Core instead of serving assets in the front controller', function () {
     $frontController = file_get_contents(__DIR__ . '/../../templates/index.php');
 
     expect($frontController)
-      ->toContain("realpath(__DIR__ . '/public')")
-      ->toContain('X-Content-Type-Options: nosniff')
+      ->toContain("__DIR__ . DIRECTORY_SEPARATOR . 'public'")
       ->toContain("PHP_SAPI === 'cli-server'")
       ->toContain("realpath(" . '$_SERVER' . "['DOCUMENT_ROOT'] ?? '')")
-      ->toContain('return false;')
-      ->toContain('assegai_stream_public_asset($assetPath);')
-      ->toContain('readfile($assetPath);')
-      ->toContain("\$allowedExtensions = [")
-      ->toContain("return str_starts_with(\$normalizedRelativePath, '.well-known/');")
-      ->toContain("'css' => 'text/css'")
-      ->toContain("'js', 'mjs' => 'text/javascript'")
-      ->toContain("\$segment === '.well-known'");
+      ->toContain("require __DIR__ . '/bootstrap.php';")
+      ->not->toContain('return false;')
+      ->not->toContain('readfile(');
   });
 
   it('ships a starter view that renders props without declaring them', function () {

@@ -1,2 +1,11 @@
 <VirtualHost *:80>
+  ServerName example.test
+  DocumentRoot "/srv/assegai/current"
+
+  <Directory "/srv/assegai/current">
+    Options FollowSymLinks
+    AllowOverride None
+    AllowOverrideList Options DirectorySlash CGIPassAuth RewriteEngine RewriteCond RewriteRule
+    Require all granted
+  </Directory>
 </VirtualHost>

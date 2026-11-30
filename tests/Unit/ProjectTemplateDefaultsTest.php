@@ -22,8 +22,8 @@ describe('Project template defaults', function () {
     expect($config['development']['server']['openswoole']['workerNum'])->toBe(1);
     expect($config['development']['server']['openswoole']['taskWorkerNum'])->toBe(0);
     expect($config['development']['server']['openswoole']['maxRequest'])->toBe(0);
-    expect($config['development']['server']['openswoole']['enableCoroutine'])->toBeTrue();
-    expect($config['development']['server']['openswoole']['hookFlags'])->toBe('all');
+    expect($config['development']['server']['openswoole'])->not->toHaveKey('enableCoroutine')
+      ->not->toHaveKey('hookFlags');
     expect($config['cli']['schematics']['paths'])->toBe(['schematics']);
     expect($config['cli']['schematics']['discoverPackages'])->toBeTrue();
     expect($config['cli']['schematics']['allowOverrides'])->toBeFalse();
@@ -37,7 +37,7 @@ describe('Project template defaults', function () {
     expect($config['webComponents']['output'])->toBe('public/js/assegai-components.min.js');
     expect($config['webComponents']['buildOnDumpAutoload'])->toBeFalse();
     expect($config['webComponents']['hotReload']['enabled'])->toBeTrue();
-    expect($config['webComponents']['hotReload']['path'])->toBe('public/.assegai/wc-hot-reload.json');
+    expect($config['webComponents']['hotReload'])->not->toHaveKey('path');
     expect($config['webComponents']['hotReload']['pollInterval'])->toBe(1000);
     expect($config['webComponents']['hotReload']['ttl'])->toBe(43200);
   });

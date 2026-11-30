@@ -13,7 +13,6 @@ final readonly class WebComponentGroup
     public array $sources,
     public string $output,
     public string $cacheDirectory,
-    public string $hotReloadPath,
   ) {
   }
 

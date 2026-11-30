@@ -136,6 +136,11 @@ describe('Workspace manager', function () {
       expect($composer)->toBeArray();
       expect($composer['require']['php'])->toBe('^' . MIN_PHP_VERSION);
       expect($composer['require'][PACKAGE_NAME_CORE])->toBe('~0.11.1');
+      expect($composer['scripts']['start'])->toBe('php -S localhost:5000 -t public index.php');
+      expect(file_get_contents($workspace . '/my-blog-api/.htaccess'))->toBe(
+        file_get_contents(__DIR__ . '/../../templates/.htaccess')
+      );
+      expect(file_exists($workspace . '/my-blog-api/.htaccess.example'))->toBeFalse();
       expect($composer['autoload']['psr-4'])->toBe(['Acme\\BlogApi\\' => 'src/']);
       expect($composer['extra']['assegai'])->toEqual([
         'rootModule' => 'Acme\\BlogApi\\AppModule',

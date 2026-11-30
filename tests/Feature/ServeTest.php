@@ -181,6 +181,34 @@ describe('Serve', function () {
     }
   });
 
+  it('rejects a missing or aliased public root before any startup work', function (bool $symlink) {
+    $workspace = createServeWorkspace();
+    try {
+      rmdir($workspace . '/public');
+      if ($symlink && !symlink($workspace, $workspace . '/public')) {
+        test()->markTestSkipped('This filesystem cannot create directory symlinks.');
+      }
+
+      $command = new class extends Serve {
+        protected function exportApiDocsIfConfigured(string $root, \Symfony\Component\Console\Output\OutputInterface $output): int
+        {
+          throw new LogicException('Invalid layout reached API export.');
+        }
+
+        protected function runServeCommand(string $command, string $workingDirectory): int
+        {
+          throw new LogicException('Invalid layout reached server startup.');
+        }
+      };
+      $tester = new CommandTester($command);
+
+      expect($tester->execute(['--root' => $workspace]))->toBe(Command::FAILURE)
+        ->and($tester->getDisplay())->toContain('real public/ directory');
+    } finally {
+      deleteServeWorkspace($workspace);
+    }
+  })->with(['missing directory' => [false], 'symlink to project root' => [true]]);
+
   it('resolves parent-relative serve roots from the current directory', function () {
     $workspace = createServeWorkspace();
     $currentDirectory = dirname($workspace) . '/' . uniqid('serve-current-', true);
@@ -525,7 +553,7 @@ describe('Serve', function () {
         /** @var array<int, mixed> */
         public array $calls = [];
 
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return null;
         }
@@ -570,7 +598,7 @@ describe('Serve', function () {
 
     try {
       $command = new class extends Serve {
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return $runtime === 'openswoole'
             ? 'The OpenSwoole runtime requires the openswoole PHP extension. Install and enable ext-openswoole before serving with --runtime=openswoole.'
@@ -610,7 +638,7 @@ describe('Serve', function () {
 
     try {
       $command = new class extends Serve {
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return null;
         }
@@ -635,7 +663,7 @@ describe('Serve', function () {
 
     try {
       $command = new class extends Serve {
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return null;
         }
@@ -659,7 +687,7 @@ describe('Serve', function () {
 
     try {
       $command = new class extends Serve {
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return null;
         }
@@ -685,7 +713,7 @@ describe('Serve', function () {
         /** @var array<int, mixed> */
         public array $calls = [];
 
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return null;
         }
@@ -834,7 +862,7 @@ describe('Serve', function () {
           $this->engineArguments = $command;
           return 0;
         }
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           throw new RuntimeException('The engine owns runtime availability.');
         }

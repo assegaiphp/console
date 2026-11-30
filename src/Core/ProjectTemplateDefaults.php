@@ -137,8 +137,6 @@ class ProjectTemplateDefaults
             'workerNum' => 1,
             'taskWorkerNum' => 0,
             'maxRequest' => 0,
-            'enableCoroutine' => true,
-            'hookFlags' => 'all',
           ],
         ],
       ],
@@ -173,7 +171,6 @@ class ProjectTemplateDefaults
         'buildOnDumpAutoload' => false,
         'hotReload' => [
           'enabled' => true,
-          'path' => 'public/.assegai/wc-hot-reload.json',
           'pollInterval' => 1000,
           'ttl' => 43200,
         ],
@@ -191,7 +188,7 @@ class ProjectTemplateDefaults
       'description' => '',
       'type' => DEFAULT_PROJECT_TYPE,
       'scripts' => [
-        'start' => 'php -S localhost:5000 bootstrap.php',
+        'start' => 'php -S localhost:5000 -t public index.php',
         'test' => 'vendor/bin/pest',
       ],
       'license' => 'MIT',

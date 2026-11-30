@@ -136,8 +136,8 @@ TS,
 
   it('writes and deactivates the hot reload state file', function () {
     $workspace = createWebComponentCommandWorkspace();
-    $state = new WebComponentHotReloadState($workspace);
-    $filename = $workspace . '/public/.assegai/wc-hot-reload.json';
+    $filename = $workspace . '/.cache/assegai/web-components/wc-hot-reload.json';
+    $state = new WebComponentHotReloadState($workspace, static fn (): string => $filename);
     $bundleFilename = $workspace . '/public/js/assegai-components.min.js';
 
     try {
@@ -174,6 +174,8 @@ TS,
         ->toHaveKeys(['active', 'bundleUrl', 'interval', 'version', 'createdAt', 'updatedAt', 'expiresAt']);
       expect($inactiveState['active'] ?? null)->toBeFalse();
       expect($inactiveState['bundleUrl'] ?? null)->toBe('/js/assegai-components.min.js');
+      expect($workspace . '/public/.assegai/wc-hot-reload.json')->not->toBeFile();
+      expect(glob(dirname($filename) . '/.wc-marker-*'))->toBe([]);
     } finally {
       deleteWebComponentCommandWorkspace($workspace);
     }
@@ -211,7 +213,7 @@ TS,
     }
   });
 
-  it('enables hot reload for wc:watch by default and allows opting out', function () {
+  it('enables private browser refresh only when the project supports it and allows opting out', function () {
     $workspace = createWebComponentCommandWorkspace();
     $previousWorkingDirectory = getcwd();
 
@@ -225,6 +227,11 @@ TS,
       $command = new class extends WatchWebComponents {
         /** @var array<int, mixed> */
         public array $calls = [];
+
+        protected function resolveReloadFilename(string $workspace): ?\Closure
+        {
+          return static fn (?string $group): string => $workspace . '/.cache/web-components/wc-hot-reload.json';
+        }
 
         protected function watchComponents(WebComponentBuilder $builder, string $workspace, bool $hotReload): int
         {
@@ -263,14 +270,20 @@ TS,
       };
 
       $withoutHotReloadTester = new CommandTester($withoutHotReload);
+      $status = $withoutHotReloadTester->execute(['--directory' => $workspace]);
+      expect($status)->toBe(Command::SUCCESS);
+      expect($withoutHotReload->calls[0]['hotReload'])->toBeFalse();
+      expect($withoutHotReloadTester->getDisplay())->toContain('Build watching will continue without browser refresh');
+
       $status = $withoutHotReloadTester->execute([
         '--directory' => $workspace,
         '--no-hot-reload' => true,
       ]);
 
       expect($status)->toBe(Command::SUCCESS);
-      expect($withoutHotReload->calls)->toHaveCount(1);
-      expect($withoutHotReload->calls[0]['hotReload'])->toBeFalse();
+      expect($withoutHotReload->calls)->toHaveCount(2);
+      expect($withoutHotReload->calls[1]['hotReload'])->toBeFalse();
+      expect($withoutHotReloadTester->getDisplay())->not->toContain('requires an installed Core');
     } finally {
       chdir($previousWorkingDirectory);
       deleteWebComponentCommandWorkspace($workspace);

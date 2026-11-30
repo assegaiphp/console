@@ -21,14 +21,13 @@ final class WebComponentGroupResolver
     }
     $definitions = $config['groups'] ?? null;
     $cache = WebComponentConfig::getCacheDirectory($workspace);
-    $marker = $config['hotReload']['path'] ?? WebComponentConfig::DEFAULT_HOT_RELOAD_PATH;
 
     if (!array_key_exists('groups', $config)) {
       if ($selected !== []) {
         throw new InvalidArgumentException('No Web Component groups are configured.');
       }
       return [new WebComponentGroup($workspace, null, [SourceLayout::load($workspace)->sourceDirectory],
-        WebComponentConfig::getOutputPath($workspace), $cache, WebComponentConfig::getHotReloadPath($workspace))];
+        WebComponentConfig::getOutputPath($workspace), $cache)];
     }
 
     if (!is_array($definitions) || $definitions === [] || array_is_list($definitions)) {
@@ -42,13 +41,10 @@ final class WebComponentGroupResolver
 
     $groups = [];
     $sources = [];
-    if (!is_string($marker)) {
-      throw new InvalidArgumentException('The hot reload path must be a workspace-relative path.');
-    }
-    $artifacts = [self::resolvePath($workspace, $marker)];
+    $artifacts = [];
     ksort($definitions);
     foreach ($definitions as $name => $definition) {
-      if (!is_string($name) || !preg_match('/^[a-z][a-z0-9-]*$/D', $name) || !is_array($definition)
+      if (!is_string($name) || !preg_match('/^[a-z][a-z0-9-]{0,127}$/D', $name) || !is_array($definition)
         || array_diff(array_keys($definition), ['sources', 'output']) !== []) {
         throw new InvalidArgumentException('Groups require a lowercase name, sources and output.');
       }
@@ -77,10 +73,9 @@ final class WebComponentGroupResolver
       sort($paths);
       $outputPath = self::resolvePath($workspace, $output);
       $groupCache = Path::join($cache, 'groups', $name);
-      $groupMarker = Path::join(dirname($marker), 'groups', $name, basename($marker));
-      $group = new WebComponentGroup($workspace, $name, $paths, Path::normalize($output), $groupCache, $groupMarker);
+      $group = new WebComponentGroup($workspace, $name, $paths, Path::normalize($output), $groupCache);
       foreach ([$outputPath, substr($outputPath, 0, -3) . '.css', $group->entryFilename(),
-        $group->manifestFilename(), $group->metafileFilename(), self::resolvePath($workspace, $groupMarker)] as $artifact) {
+        $group->manifestFilename(), $group->metafileFilename()] as $artifact) {
         $path = self::resolvePath($workspace, ltrim(substr((string) $artifact, strlen($workspace)), '/'));
         foreach ($artifacts as $existing) {
           if (self::overlaps($path, $existing)) {

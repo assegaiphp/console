@@ -5,22 +5,26 @@ namespace Assegai\Console\WebComponents\HotReload;
 use Assegai\Console\Util\Path;
 use Assegai\Console\WebComponents\WebComponentConfig;
 use Assegai\Console\WebComponents\WebComponentGroup;
+use Closure;
 
 final class WebComponentHotReloadState
 {
   private ?string $lastVersion = null;
   private float $lastWriteAt = 0.0;
 
-  public function __construct(private readonly string $workspace, private readonly ?WebComponentGroup $group = null)
-  {
-  }
+  /** @param Closure(): string $resolveFilename */
+  public function __construct(
+    private readonly string $workspace,
+    private readonly Closure $resolveFilename,
+    private readonly ?WebComponentGroup $group = null,
+  ) {}
 
   public function activate(): bool
   {
     $filename = $this->getFilename();
     $directory = dirname($filename);
 
-    if (!is_dir($directory) && false === mkdir($directory, 0755, true)) {
+    if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
       return false;
     }
 
@@ -46,9 +50,7 @@ final class WebComponentHotReloadState
   public function deactivate(): void
   {
     $filename = $this->getFilename();
-    $directory = dirname($filename);
-
-    if (!is_dir($directory) && false === mkdir($directory, 0755, true)) {
+    if (!is_file($filename)) {
       return;
     }
 
@@ -66,17 +68,14 @@ final class WebComponentHotReloadState
       'expiresAt' => gmdate(DATE_ATOM, time() + $graceSeconds),
     ];
 
-    if (false !== file_put_contents(
-      $filename,
-      json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
-    )) {
+    if ($this->publish($filename, $payload)) {
       $this->lastWriteAt = microtime(true);
     }
   }
 
   private function getFilename(): string
   {
-    return Path::join($this->workspace, $this->group->hotReloadPath ?? WebComponentConfig::getHotReloadPath($this->workspace));
+    return ($this->resolveFilename)();
   }
 
   private function getBundleUrl(): string
@@ -104,17 +103,32 @@ final class WebComponentHotReloadState
       'expiresAt' => gmdate(DATE_ATOM, time() + WebComponentConfig::getHotReloadTtl($this->workspace)),
     ];
 
-    $written = file_put_contents(
-      $filename,
-      json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
-    );
-
-    if (false !== $written) {
+    if ($this->publish($filename, $payload)) {
       $this->lastWriteAt = microtime(true);
       return true;
     }
 
     return false;
+  }
+
+  /** @param array<string, mixed> $payload */
+  private function publish(string $filename, array $payload): bool
+  {
+    $contents = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    $directory = dirname($filename);
+    $temporary = @tempnam($directory, '.wc-marker-');
+    if ($temporary === false) {
+      return false;
+    }
+    try {
+      return dirname($temporary) === $directory
+        && @file_put_contents($temporary, $contents, LOCK_EX) === strlen($contents)
+        && @rename($temporary, $filename);
+    } finally {
+      if (is_file($temporary)) {
+        unlink($temporary);
+      }
+    }
   }
 
   /**

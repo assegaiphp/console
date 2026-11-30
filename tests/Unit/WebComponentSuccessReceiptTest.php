@@ -25,7 +25,7 @@ beforeEach(function () use ($fixture) {
   $fixture->receiptGroups = [];
   foreach (['site', 'admin'] as $name) {
     file_put_contents($fixture->authoredRoot . '/public/js/' . $name . '.js', 'const ' . $name . ' = 1;');
-    $fixture->receiptGroups[] = new WebComponentGroup($fixture->authoredRoot, $name, [], 'public/js/' . $name . '.js', $fixture->authoredRoot . '/.cache/' . $name, 'unused');
+    $fixture->receiptGroups[] = new WebComponentGroup($fixture->authoredRoot, $name, [], 'public/js/' . $name . '.js', $fixture->authoredRoot . '/.cache/' . $name);
   }
   $fixture->buildVersion = function (int $number) use ($fixture): string {
     $output = $fixture->authoredRoot . '/' . $fixture->receiptGroups[$number]->output;

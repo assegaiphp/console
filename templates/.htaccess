@@ -1,0 +1,17 @@
+Options -Indexes -MultiViews
+DirectorySlash Off
+CGIPassAuth On
+
+RewriteEngine On
+
+# Only existing provider-managed ACME token files may bypass the front controller.
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteCond %{REQUEST_FILENAME} !-l
+RewriteCond %{DOCUMENT_ROOT}/.well-known !-l
+RewriteCond %{DOCUMENT_ROOT}/.well-known/acme-challenge !-l
+RewriteRule "^\.well-known/acme-challenge/[A-Za-z0-9_-]{1,128}$" "-" [L]
+RewriteRule "(^|/)\." "-" [F]
+
+RewriteRule "^index\.php$" "-" [L]
+RewriteRule "^" "index.php" [L]
