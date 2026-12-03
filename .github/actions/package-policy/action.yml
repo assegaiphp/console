@@ -30,7 +30,7 @@ inputs:
     required: false
   purpose:
     description: Use current-train for a coordinated release or module-release for an independent patch.
-    default: module-release
+    default: current-train
   ref:
     description: Actual Git ref being checked; pre-push callers supply the destination ref.
     default: ${{ github.ref }}
