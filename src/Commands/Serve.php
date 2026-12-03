@@ -47,6 +47,7 @@ class Serve extends Command
       ->addOption('build-timeout', null, InputOption::VALUE_REQUIRED, 'Optional compiler candidate limit from 1 to 600 seconds; otherwise use the engine default.')
       ->addOption('port', 'p', InputOption::VALUE_OPTIONAL, 'The port to serve the project on', null)
       ->addOption('host', 'H', InputOption::VALUE_OPTIONAL, 'The host to serve the project on', null)
+      ->addOption('legacy-router', null, InputOption::VALUE_NONE, 'Use the existing root index.php with public/ as the PHP document root.')
       ->addOption('runtime', null, InputOption::VALUE_OPTIONAL, 'The HTTP runtime to serve with (php, openswoole)', null)
       ->addOption('https', 's', InputOption::VALUE_NONE, 'Serve the project over HTTPS')
       ->addOption('root', 'r', InputOption::VALUE_OPTIONAL, 'The root directory to serve the project from', getcwd())
@@ -57,6 +58,11 @@ class Serve extends Command
   {
     $this->webComponentStateDirectory = null;
     $compiler = $input->getOption('compiler');
+    $legacyRouter = (bool) $input->getOption('legacy-router');
+    if ($legacyRouter && $compiler !== null) {
+      $output->writeln('<error>--legacy-router is available for the native PHP development server.</error>');
+      return Command::FAILURE;
+    }
     if ($compiler !== null && (!is_string($compiler) || !$input->getOption('dev') || $input->getOption('https'))) {
       $output->writeln('<error>--compiler requires --dev and an HTTP development session.</error>');
       return Command::FAILURE;
@@ -87,7 +93,6 @@ class Serve extends Command
     $runtime = $this->resolveServeRuntime($input);
     $https = $input->getOption('https') ?? false;
     $this->open = $input->getOption('open') ?: $this->projectConfig->get('development.server.openBrowser') ?? false;
-    $router = Path::join($root, 'index.php');
     $bootstrap = Path::join($root, 'bootstrap.php');
     $scheme = $https ? 'https' : 'http';
     $uri = "";
@@ -96,6 +101,11 @@ class Serve extends Command
 
     if ($runtime === null) {
       $output->writeln('<error>Unsupported runtime. Supported runtimes: php, openswoole.</error>');
+      return Command::FAILURE;
+    }
+
+    if ($legacyRouter && $runtime !== 'php') {
+      $output->writeln('<error>--legacy-router is available for the native PHP development server.</error>');
       return Command::FAILURE;
     }
 
@@ -119,9 +129,17 @@ class Serve extends Command
       return Command::FAILURE;
     }
 
+    $router = Path::join($legacyRouter ? $root : $documentRoot, 'index.php');
     $entrypoint = $runtime === 'php' ? $router : $bootstrap;
     if (!is_file($entrypoint) || is_link($entrypoint)) {
-      $output->writeln('<error>The project server entrypoint must be a regular file.</error>');
+      $relativeEntrypoint = $runtime === 'php'
+        ? ($legacyRouter ? 'index.php' : 'public/index.php')
+        : 'bootstrap.php';
+      $output->writeln('<error>The project server entrypoint ' . $relativeEntrypoint . ' must be a regular file.</error>');
+      if ($runtime === 'php' && !$legacyRouter && !file_exists($router) && !is_link($router)
+        && is_file(Path::join($root, 'index.php')) && !is_link(Path::join($root, 'index.php'))) {
+        $output->writeln('For an existing project with a root index.php, run assegai serve --legacy-router during migration.');
+      }
       return Command::FAILURE;
     }
 
@@ -579,9 +597,9 @@ class Serve extends Command
       escapeshellarg((string) $port),
       escapeshellarg($workingDirectory),
     );
+    $prefix .= ' ' . WebComponentWatchContext::LAUNCH_ENV . '=' . ($this->webComponentStateDirectory === null ? '0' : '1');
     if ($this->webComponentStateDirectory !== null) {
-      $prefix .= ' ' . WebComponentWatchContext::LAUNCH_ENV . '=1 '
-        . WebComponentWatchContext::STATE_ENV . '=' . escapeshellarg($this->webComponentStateDirectory);
+      $prefix .= ' ' . WebComponentWatchContext::STATE_ENV . '=' . escapeshellarg($this->webComponentStateDirectory);
     }
 
     return $prefix;

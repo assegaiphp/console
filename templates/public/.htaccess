@@ -4,7 +4,7 @@ CGIPassAuth On
 
 RewriteEngine On
 
-# Only existing provider-managed ACME token files may bypass the front controller.
+# Allow the host to serve existing ACME challenge tokens directly.
 RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteCond %{REQUEST_FILENAME} !-l

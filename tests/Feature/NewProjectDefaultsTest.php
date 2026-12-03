@@ -316,13 +316,12 @@ describe('New project defaults', function () {
   });
 
   it('routes requests through Core instead of serving assets in the front controller', function () {
-    $frontController = file_get_contents(__DIR__ . '/../../templates/index.php');
+    $frontController = file_get_contents(__DIR__ . '/../../templates/public/index.php');
 
     expect($frontController)
-      ->toContain("__DIR__ . DIRECTORY_SEPARATOR . 'public'")
       ->toContain("PHP_SAPI === 'cli-server'")
-      ->toContain("realpath(" . '$_SERVER' . "['DOCUMENT_ROOT'] ?? '')")
-      ->toContain("require __DIR__ . '/bootstrap.php';")
+      ->toContain("realpath(" . '$documentRoot' . ") !== __DIR__")
+      ->toContain("require dirname(__DIR__) . '/bootstrap.php';")
       ->not->toContain('return false;')
       ->not->toContain('readfile(');
   });

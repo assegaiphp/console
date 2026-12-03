@@ -188,7 +188,7 @@ class ProjectTemplateDefaults
       'description' => '',
       'type' => DEFAULT_PROJECT_TYPE,
       'scripts' => [
-        'start' => 'php -S localhost:5000 -t public index.php',
+        'start' => 'php -S localhost:5000 -t public public/index.php',
         'test' => 'vendor/bin/pest',
       ],
       'license' => 'MIT',

@@ -14,7 +14,7 @@ function createServeWorkspace(): string
   }
 
   file_put_contents($workspace . '/bootstrap.php', "<?php\n");
-  file_put_contents($workspace . '/index.php', "<?php\nreturn false;\n");
+  file_put_contents($workspace . '/public/index.php', "<?php\nreturn false;\n");
   file_put_contents($workspace . '/assegai.json', json_encode([
     'development' => [
       'server' => [
@@ -174,9 +174,38 @@ describe('Serve', function () {
       expect($command->calls)->toHaveCount(1);
       expect($command->calls[0]['workingDirectory'])->toBe($workspace);
       expect($command->calls[0]['command'])->toContain('-t ' . escapeshellarg($workspace . '/public'));
-      expect($command->calls[0]['command'])->toContain(escapeshellarg($workspace . '/index.php'));
+      expect($command->calls[0]['command'])->toContain(escapeshellarg($workspace . '/public/index.php'));
     } finally {
       chdir($previousWorkingDirectory);
+      deleteServeWorkspace($workspace);
+    }
+  });
+
+  it('requires an explicit legacy router while keeping the public document root', function () {
+    $workspace = createServeWorkspace();
+    try {
+      rename($workspace . '/public/index.php', $workspace . '/index.php');
+      $command = new class extends Serve {
+        public array $commands = [];
+
+        protected function runServeCommand(string $command, string $workingDirectory): int
+        {
+          $this->commands[] = $command;
+          return Command::SUCCESS;
+        }
+      };
+      $tester = new CommandTester($command);
+      expect($tester->execute(['--root' => $workspace]))->toBe(Command::FAILURE)
+        ->and($tester->getDisplay())->toContain('assegai serve --legacy-router')
+        ->and($command->commands)->toBe([]);
+
+      expect($tester->execute(['--root' => $workspace, '--legacy-router' => true]))->toBe(Command::SUCCESS)
+        ->and($command->commands)->toHaveCount(1)
+        ->and($command->commands[0])->toContain(
+          '-t ' . escapeshellarg($workspace . '/public') . ' ' . escapeshellarg($workspace . '/index.php'),
+          'ASSEGAI_WC_HOT_RELOAD=0',
+        );
+    } finally {
       deleteServeWorkspace($workspace);
     }
   });
@@ -184,6 +213,7 @@ describe('Serve', function () {
   it('rejects a missing or aliased public root before any startup work', function (bool $symlink) {
     $workspace = createServeWorkspace();
     try {
+      unlink($workspace . '/public/index.php');
       rmdir($workspace . '/public');
       if ($symlink && !symlink($workspace, $workspace . '/public')) {
         test()->markTestSkipped('This filesystem cannot create directory symlinks.');
@@ -386,7 +416,7 @@ describe('Serve', function () {
       expect($command->calls[1]['command'])->toContain("ASSEGAI_RUNTIME='php'");
       expect($command->calls[1]['command'])->toContain("php -S '127.0.0.1:5050'");
       expect($command->calls[1]['command'])->toContain('-t ' . escapeshellarg($workspace . '/public'));
-      expect($command->calls[1]['command'])->toContain($workspace . '/index.php');
+      expect($command->calls[1]['command'])->toContain($workspace . '/public/index.php');
       expect($command->calls[2])->toMatchArray([
         'type' => 'stop-watch',
         'root' => $workspace,
@@ -882,7 +912,7 @@ describe('Serve', function () {
     try {
       $prototype = dirname(__DIR__, 2) . '/templates';
       $hashes = [];
-      foreach (['assegai.json', 'composer.json', 'app.php', 'bootstrap.php', 'index.php',
+      foreach (['assegai.json', 'composer.json', 'app.php', 'bootstrap.php', 'public/index.php',
         'src/AppModule.php', 'src/AppController.php', 'src/AppService.php'] as $relative) {
         if (!is_dir(dirname($workspace . '/' . $relative))) mkdir(dirname($workspace . '/' . $relative), 0755, true);
         copy($prototype . '/' . $relative, $workspace . '/' . $relative);
