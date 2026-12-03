@@ -2,6 +2,8 @@
 
 namespace Assegai\Console\Util\Config;
 
+use Assegai\Common\Database\DatabaseName;
+use Assegai\Console\Core\Database\Enumerations\DatabaseType;
 use Assegai\Console\Util\Config\Interfaces\ConfigInterface;
 use Assegai\Console\Util\Inspector;
 use Assegai\Console\Util\Path;
@@ -104,6 +106,42 @@ class DBConfig implements ConfigInterface
     }
 
     return $value;
+  }
+
+  /** @return array<string, mixed> */
+  public function dataSource(): array
+  {
+    $config = $this->config['databases'][$this->type][$this->name] ?? null;
+    if (!is_array($config)) {
+      throw new RuntimeException("Configure the {$this->type} data source \"{$this->name}\" before using it.");
+    }
+    return $config;
+  }
+
+  /** The configured SQL database name; the config key still identifies the data source. */
+  public function physicalDatabaseName(): string
+  {
+    return DatabaseName::resolve($this->name, $this->dataSource());
+  }
+
+  /** @return array{host:string,port:int,username:string,password:string,database:string} */
+  public function sqlConnection(): array
+  {
+    $config = $this->dataSource();
+    [$host, $port, $user] = match (DatabaseType::from($this->type)) {
+      DatabaseType::MYSQL => [DEFAULT_MYSQL_HOST, DEFAULT_MYSQL_PORT, DEFAULT_MYSQL_USER],
+      DatabaseType::MARIADB => [DEFAULT_MARIADB_HOST, DEFAULT_MARIADB_PORT, DEFAULT_MARIADB_USER],
+      DatabaseType::POSTGRESQL => [DEFAULT_POSTGRES_HOST, DEFAULT_POSTGRES_PORT, DEFAULT_POSTGRES_USER],
+      DatabaseType::MSSQL => [DEFAULT_MSSQL_HOST, DEFAULT_MSSQL_PORT, DEFAULT_MSSQL_USER],
+      DatabaseType::SQLITE => throw new RuntimeException('SQLite uses a configured file path.'),
+    };
+    return [
+      'host' => (string) ($config['host'] ?? $host),
+      'port' => (int) ($config['port'] ?? $port),
+      'username' => (string) ($config['username'] ?? $config['user'] ?? $user),
+      'password' => (string) ($config['password'] ?? ''),
+      'database' => DatabaseName::resolve($this->name, $config),
+    ];
   }
 
   /**

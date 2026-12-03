@@ -105,6 +105,33 @@ To rotate an existing key, run `assegai key:generate` and confirm, or explicitly
 
 `assegai new` generates the initial key automatically. The key command updates the local `.env` file; deployments that inject `APP_SECRET_KEY` through the process environment or a secret manager must update that value there.
 
+### Database names across environments
+
+Use a stable connection key, such as `lenga_db`, in your application and
+when running Console commands. When a host assigns a different database
+name, set `name` under that key in the environment's private database
+configuration:
+
+```php
+return [
+  'databases' => [
+    'mariadb' => [
+      'lenga_db' => [
+        'name' => 'hosting_lenga_db',
+        // Set the host, user, password and port here.
+      ],
+    ],
+  ],
+];
+```
+
+Run `assegai migration:up lenga_db --mariadb` and keep the migration files
+under `migrations/mariadb/lenga_db/`. Console connects to
+`hosting_lenga_db`. Staging and production can use different physical names
+without changing application code or moving migration files. When `name`
+is omitted, Console uses the connection key as the database name. SQLite
+continues to select its file through `path`.
+
 ### Development
 
 After creating a new project, you can start the development server to preview your application in the browser.
