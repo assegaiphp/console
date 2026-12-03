@@ -7,8 +7,10 @@ use Assegai\Console\Util\Path;
 use Assegai\Console\WebComponents\Builder\WebComponentBuilder;
 use Assegai\Console\WebComponents\Builder\WebComponentSuccessReceipt;
 use Assegai\Console\WebComponents\HotReload\WebComponentHotReloadState;
+use Assegai\Console\WebComponents\HotReload\WebComponentWatchContext;
 use Assegai\Console\WebComponents\WebComponentGroup;
 use Assegai\Console\WebComponents\WebComponentConfig;
+use Closure;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -27,6 +29,8 @@ class WatchWebComponents extends Command
   /** @var array<int, WebComponentHotReloadState> */
   private array $hotReloadStates = [];
   private bool $watchActive = false;
+  /** @var (Closure(?string): string)|null */
+  private ?Closure $reloadFilename = null;
   private ?WebComponentSuccessReceipt $developmentReceipt = null;
 
   public function configure(): void
@@ -66,14 +70,21 @@ class WatchWebComponents extends Command
       return Command::FAILURE;
     }
 
-    $hotReload = !$input->getOption('no-hot-reload');
-
-    $output->writeln(sprintf(
-      '<comment>Watching Web Components%s...</comment>',
-      $hotReload ? ' with hot reload' : ''
-    ));
+    $hotReload = !$input->getOption('no-hot-reload') && WebComponentConfig::isHotReloadEnabled($workspace);
+    $this->reloadFilename = null;
 
     try {
+      if ($hotReload) {
+        $this->reloadFilename = $this->resolveReloadFilename($workspace);
+        if ($this->reloadFilename === null) {
+          $output->writeln('<comment>Browser refresh requires an installed Core with private reload support. Build watching will continue without browser refresh.</comment>');
+          $hotReload = false;
+        }
+      }
+      $output->writeln(sprintf(
+        '<comment>Watching Web Components%s...</comment>',
+        $hotReload ? ' with hot reload' : ''
+      ));
       $status = $this->watchComponents($builder, $workspace, $hotReload);
     } catch (\InvalidArgumentException | \RuntimeException $exception) {
       $output->writeln('<error>' . $exception->getMessage() . '</error>');
@@ -91,6 +102,12 @@ class WatchWebComponents extends Command
   protected function createBuilder(): WebComponentBuilder
   {
     return new WebComponentBuilder();
+  }
+
+  /** @return (Closure(?string): string)|null */
+  protected function resolveReloadFilename(string $workspace): ?Closure
+  {
+    return WebComponentWatchContext::loadFilenameResolver($workspace);
   }
 
   protected function watchComponents(WebComponentBuilder $builder, string $workspace, bool $hotReload): int
@@ -115,11 +132,17 @@ class WatchWebComponents extends Command
       if (!flock($lock, LOCK_EX | LOCK_NB)) {
         throw new \RuntimeException('A Web Component watch session is already running in this workspace.');
       }
-      if ($hotReload) {
-        $states[-1] = new WebComponentHotReloadState($workspace);
+      $filename = $this->reloadFilename;
+      if ($hotReload && $filename !== null) {
+        $states[-1] = new WebComponentHotReloadState(
+          $workspace, static fn (): string => $filename(null)
+        );
         foreach ($this->plan as $number => $item) {
-          if ($item['group']->name !== null) {
-            $states[$number] = new WebComponentHotReloadState($workspace, $item['group']);
+          $group = $item['group'];
+          if ($group->name !== null) {
+            $states[$number] = new WebComponentHotReloadState(
+              $workspace, static fn (): string => $filename($group->name), $group
+            );
           }
         }
         $this->hotReloadStates = $states;
@@ -139,7 +162,9 @@ class WatchWebComponents extends Command
         $versions = array_replace($versions, $completed);
         foreach ($states as $number => $state) {
           $version = $number === -1 && $versions !== [] ? sha1(serialize($versions)) : ($versions[$number] ?? null);
-          $state->synchronize(is_string($version) ? $version : null, false);
+          if (!$state->synchronize(is_string($version) ? $version : null, false)) {
+            throw new \RuntimeException('Cannot publish private Web Component reload state.');
+          }
         }
       };
       return $builder->build(

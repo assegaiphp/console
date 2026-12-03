@@ -14,7 +14,7 @@ function createServeWorkspace(): string
   }
 
   file_put_contents($workspace . '/bootstrap.php', "<?php\n");
-  file_put_contents($workspace . '/index.php', "<?php\nreturn false;\n");
+  file_put_contents($workspace . '/public/index.php', "<?php\nreturn false;\n");
   file_put_contents($workspace . '/assegai.json', json_encode([
     'development' => [
       'server' => [
@@ -174,12 +174,71 @@ describe('Serve', function () {
       expect($command->calls)->toHaveCount(1);
       expect($command->calls[0]['workingDirectory'])->toBe($workspace);
       expect($command->calls[0]['command'])->toContain('-t ' . escapeshellarg($workspace . '/public'));
-      expect($command->calls[0]['command'])->toContain(escapeshellarg($workspace . '/index.php'));
+      expect($command->calls[0]['command'])->toContain(escapeshellarg($workspace . '/public/index.php'));
     } finally {
       chdir($previousWorkingDirectory);
       deleteServeWorkspace($workspace);
     }
   });
+
+  it('requires an explicit legacy router while keeping the public document root', function () {
+    $workspace = createServeWorkspace();
+    try {
+      rename($workspace . '/public/index.php', $workspace . '/index.php');
+      $command = new class extends Serve {
+        /** @var list<string> */
+        public array $commands = [];
+
+        protected function runServeCommand(string $command, string $workingDirectory): int
+        {
+          $this->commands[] = $command;
+          return Command::SUCCESS;
+        }
+      };
+      $tester = new CommandTester($command);
+      expect($tester->execute(['--root' => $workspace]))->toBe(Command::FAILURE)
+        ->and($tester->getDisplay())->toContain('assegai serve --legacy-router')
+        ->and($command->commands)->toBe([]);
+
+      expect($tester->execute(['--root' => $workspace, '--legacy-router' => true]))->toBe(Command::SUCCESS)
+        ->and($command->commands)->toHaveCount(1)
+        ->and($command->commands[0])->toContain(
+          '-t ' . escapeshellarg($workspace . '/public') . ' ' . escapeshellarg($workspace . '/index.php'),
+          'ASSEGAI_WC_HOT_RELOAD=0',
+        );
+    } finally {
+      deleteServeWorkspace($workspace);
+    }
+  });
+
+  it('rejects a missing or aliased public root before any startup work', function (bool $symlink) {
+    $workspace = createServeWorkspace();
+    try {
+      unlink($workspace . '/public/index.php');
+      rmdir($workspace . '/public');
+      if ($symlink && !symlink($workspace, $workspace . '/public')) {
+        \PHPUnit\Framework\TestCase::markTestSkipped('This filesystem cannot create directory symlinks.');
+      }
+
+      $command = new class extends Serve {
+        protected function exportApiDocsIfConfigured(string $root, \Symfony\Component\Console\Output\OutputInterface $output): int
+        {
+          throw new LogicException('Invalid layout reached API export.');
+        }
+
+        protected function runServeCommand(string $command, string $workingDirectory): int
+        {
+          throw new LogicException('Invalid layout reached server startup.');
+        }
+      };
+      $tester = new CommandTester($command);
+
+      expect($tester->execute(['--root' => $workspace]))->toBe(Command::FAILURE)
+        ->and($tester->getDisplay())->toContain('real public/ directory');
+    } finally {
+      deleteServeWorkspace($workspace);
+    }
+  })->with(['missing directory' => [false], 'symlink to project root' => [true]]);
 
   it('resolves parent-relative serve roots from the current directory', function () {
     $workspace = createServeWorkspace();
@@ -358,7 +417,7 @@ describe('Serve', function () {
       expect($command->calls[1]['command'])->toContain("ASSEGAI_RUNTIME='php'");
       expect($command->calls[1]['command'])->toContain("php -S '127.0.0.1:5050'");
       expect($command->calls[1]['command'])->toContain('-t ' . escapeshellarg($workspace . '/public'));
-      expect($command->calls[1]['command'])->toContain($workspace . '/index.php');
+      expect($command->calls[1]['command'])->toContain($workspace . '/public/index.php');
       expect($command->calls[2])->toMatchArray([
         'type' => 'stop-watch',
         'root' => $workspace,
@@ -525,7 +584,7 @@ describe('Serve', function () {
         /** @var array<int, mixed> */
         public array $calls = [];
 
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return null;
         }
@@ -570,7 +629,7 @@ describe('Serve', function () {
 
     try {
       $command = new class extends Serve {
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return $runtime === 'openswoole'
             ? 'The OpenSwoole runtime requires the openswoole PHP extension. Install and enable ext-openswoole before serving with --runtime=openswoole.'
@@ -610,7 +669,7 @@ describe('Serve', function () {
 
     try {
       $command = new class extends Serve {
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return null;
         }
@@ -635,7 +694,7 @@ describe('Serve', function () {
 
     try {
       $command = new class extends Serve {
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return null;
         }
@@ -659,7 +718,7 @@ describe('Serve', function () {
 
     try {
       $command = new class extends Serve {
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return null;
         }
@@ -685,7 +744,7 @@ describe('Serve', function () {
         /** @var array<int, mixed> */
         public array $calls = [];
 
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           return null;
         }
@@ -834,7 +893,7 @@ describe('Serve', function () {
           $this->engineArguments = $command;
           return 0;
         }
-        protected function validateRuntimeAvailability(string $runtime): ?string
+        protected function validateRuntimeAvailability(string $runtime, string $root): ?string
         {
           throw new RuntimeException('The engine owns runtime availability.');
         }
@@ -854,7 +913,7 @@ describe('Serve', function () {
     try {
       $prototype = dirname(__DIR__, 2) . '/templates';
       $hashes = [];
-      foreach (['assegai.json', 'composer.json', 'app.php', 'bootstrap.php', 'index.php',
+      foreach (['assegai.json', 'composer.json', 'app.php', 'bootstrap.php', 'public/index.php',
         'src/AppModule.php', 'src/AppController.php', 'src/AppService.php'] as $relative) {
         if (!is_dir(dirname($workspace . '/' . $relative))) mkdir(dirname($workspace . '/' . $relative), 0755, true);
         copy($prototype . '/' . $relative, $workspace . '/' . $relative);

@@ -9,7 +9,6 @@ final class WebComponentConfig
 {
   public const string DEFAULT_PREFIX = 'app';
   public const string DEFAULT_OUTPUT = 'public/js/assegai-components.min.js';
-  public const string DEFAULT_HOT_RELOAD_PATH = 'public/.assegai/wc-hot-reload.json';
   public const int DEFAULT_HOT_RELOAD_INTERVAL = 1000;
   public const int DEFAULT_HOT_RELOAD_TTL = 43200;
   public const string CACHE_DIRECTORY = '.cache/assegai';
@@ -61,7 +60,6 @@ final class WebComponentConfig
       'buildOnDumpAutoload' => false,
       'hotReload' => [
         'enabled' => true,
-        'path' => self::DEFAULT_HOT_RELOAD_PATH,
         'pollInterval' => self::DEFAULT_HOT_RELOAD_INTERVAL,
         'ttl' => self::DEFAULT_HOT_RELOAD_TTL,
       ],
@@ -112,29 +110,6 @@ final class WebComponentConfig
     $config = self::load($workspace);
 
     return (bool)($config['webComponents']['hotReload']['enabled'] ?? true);
-  }
-
-  public static function getHotReloadPath(string $workspace): string
-  {
-    $config = self::load($workspace);
-    $path = $config['webComponents']['hotReload']['path'] ?? self::DEFAULT_HOT_RELOAD_PATH;
-
-    if (!is_string($path) || trim($path) === '') {
-      return self::DEFAULT_HOT_RELOAD_PATH;
-    }
-
-    return ltrim(Path::normalize($path), '/');
-  }
-
-  public static function getHotReloadBrowserPath(string $workspace): string
-  {
-    $path = '/' . ltrim(self::getHotReloadPath($workspace), '/');
-
-    if (str_starts_with($path, '/public/')) {
-      return substr($path, strlen('/public'));
-    }
-
-    return $path;
   }
 
   public static function getHotReloadPollInterval(string $workspace): int

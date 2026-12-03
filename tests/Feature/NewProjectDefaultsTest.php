@@ -315,22 +315,20 @@ describe('New project defaults', function () {
     expect(str_contains($rendered, 'Database installation complete\n'))->toBeFalse();
   });
 
-  it('ships a front controller that short-circuits safe public assets before bootstrapping PHP routing', function () {
-    $frontController = file_get_contents(__DIR__ . '/../../templates/index.php');
+  it('routes requests through Core instead of serving assets in the front controller', function () {
+    $frontController = file_get_contents(__DIR__ . '/../../templates/public/index.php');
 
-    expect($frontController)
-      ->toContain("realpath(__DIR__ . '/public')")
-      ->toContain('X-Content-Type-Options: nosniff')
-      ->toContain("PHP_SAPI === 'cli-server'")
-      ->toContain("realpath(" . '$_SERVER' . "['DOCUMENT_ROOT'] ?? '')")
-      ->toContain('return false;')
-      ->toContain('assegai_stream_public_asset($assetPath);')
-      ->toContain('readfile($assetPath);')
-      ->toContain("\$allowedExtensions = [")
-      ->toContain("return str_starts_with(\$normalizedRelativePath, '.well-known/');")
-      ->toContain("'css' => 'text/css'")
-      ->toContain("'js', 'mjs' => 'text/javascript'")
-      ->toContain("\$segment === '.well-known'");
+    if ($frontController === false) {
+      throw new RuntimeException('The public front controller template could not be read.');
+    }
+
+    expect($frontController)->toContain(
+      "PHP_SAPI === 'cli-server'",
+      'realpath($documentRoot) !== __DIR__',
+      "require dirname(__DIR__) . '/bootstrap.php';",
+    );
+    expect(str_contains($frontController, 'return false;'))->toBeFalse()
+      ->and(str_contains($frontController, 'readfile('))->toBeFalse();
   });
 
   it('ships a starter view that renders props without declaring them', function () {

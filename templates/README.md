@@ -46,6 +46,8 @@ You can also use the project Composer script if you prefer:
 composer run start
 ```
 
+For Apache or shared hosting, see [Deploy with AssegaiPHP public routing](docs/public-routing.md).
+
 ## Useful Commands
 
 Run the test suite:

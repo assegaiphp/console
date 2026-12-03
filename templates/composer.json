@@ -3,7 +3,7 @@
   "description": "",
   "type": "project",
   "scripts": {
-    "start": "php -S localhost:5000 bootstrap.php",
+    "start": "php -S localhost:5000 -t public public/index.php",
     "test": "vendor/bin/pest"
   },
   "license": "MIT",

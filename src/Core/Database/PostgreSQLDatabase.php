@@ -24,6 +24,9 @@ class PostgreSQLDatabase extends PDO implements SQLDatabaseConnectionInterface
 {
   protected Inspector $inspector;
 
+  /** @var array{host:string,port:int,username:string,password:string,database:string} */
+  private readonly array $connectionConfig;
+
   public function __construct(
     protected string $name,
     protected InputInterface $input,
@@ -41,9 +44,10 @@ class PostgreSQLDatabase extends PDO implements SQLDatabaseConnectionInterface
     $config = self::loadConnectionConfig($this->name, $this->input, $this->output)
       ?? throw new RuntimeException("Database config for {$this->name} not found.");
 
+    $this->connectionConfig = $config;
     try {
       parent::__construct(
-        self::buildDsn($config['host'], $config['port'], $this->name),
+        self::buildDsn($config['host'], $config['port'], $config['database']),
         $config['username'],
         $config['password'],
         self::getDefaultPdoOptions()
@@ -66,8 +70,8 @@ class PostgreSQLDatabase extends PDO implements SQLDatabaseConnectionInterface
     }
 
     try {
-      $connection = self::createAdministrationConnection($config, self::getMaintenanceDatabaseName($name));
-      $exists = self::databaseExists($connection, $name);
+      $connection = self::createAdministrationConnection($config, self::getMaintenanceDatabaseName($config['database']));
+      $exists = self::databaseExists($connection, $config['database']);
       $connection = null;
 
       return $exists;
@@ -93,17 +97,17 @@ class PostgreSQLDatabase extends PDO implements SQLDatabaseConnectionInterface
     }
 
     try {
-      $adminConnection = self::createAdministrationConnection($config, self::getMaintenanceDatabaseName($name));
+      $adminConnection = self::createAdministrationConnection($config, self::getMaintenanceDatabaseName($config['database']));
 
-      if (! self::databaseExists($adminConnection, $name)) {
-        $result = $adminConnection->exec(self::buildCreateDatabaseSql($name));
+      if (! self::databaseExists($adminConnection, $config['database'])) {
+        $result = $adminConnection->exec(self::buildCreateDatabaseSql($config['database']));
 
         if ($result === false) {
           $output->writeln("<error>Failed to create the database.</error>\n");
           return Command::FAILURE;
         }
       } else {
-        $output->writeln("<comment>Database $name already exists.</comment>\n");
+        $output->writeln("<comment>Database {$config['database']} already exists.</comment>\n");
       }
 
       $adminConnection = null;
@@ -125,13 +129,12 @@ class PostgreSQLDatabase extends PDO implements SQLDatabaseConnectionInterface
   public function drop(): int
   {
     try {
-      $config = self::loadConnectionConfig($this->name, $this->input, $this->output)
-        ?? throw new RuntimeException("Database config for {$this->name} not found.");
-      $adminConnection = self::createAdministrationConnection($config, self::getMaintenanceDatabaseName($this->name));
+      $config = $this->connectionConfig;
+      $adminConnection = self::createAdministrationConnection($config, self::getMaintenanceDatabaseName($config['database']));
 
-      self::terminateActiveConnections($adminConnection, $this->name);
+      self::terminateActiveConnections($adminConnection, $config['database']);
 
-      $result = $adminConnection->exec(self::buildDropDatabaseSql($this->name));
+      $result = $adminConnection->exec(self::buildDropDatabaseSql($config['database']));
       $adminConnection = null;
 
       if ($result === false) {
@@ -192,7 +195,7 @@ class PostgreSQLDatabase extends PDO implements SQLDatabaseConnectionInterface
   }
 
   /**
-   * @return array{host:string,port:int,username:string,password:string}|null
+   * @return array{host:string,port:int,username:string,password:string,database:string}|null
    */
   private static function loadConnectionConfig(string $name, InputInterface $input, OutputInterface $output): ?array
   {
@@ -212,26 +215,16 @@ class PostgreSQLDatabase extends PDO implements SQLDatabaseConnectionInterface
       return null;
     }
 
-    $configPath = "$type.$name";
-
-    if (is_null($dbConfig->get($configPath))) {
-      $output->writeln([
-        "<error>Database config for $name not found.</error>",
-        "\n<comment>Run `assegai database:configure $name --pgsql` to configure the database.</comment>"
-      ]);
+    try {
+      return $dbConfig->sqlConnection();
+    } catch (\InvalidArgumentException|RuntimeException $error) {
+      $output->writeln('<error>' . $error->getMessage() . '</error>');
       return null;
     }
-
-    return [
-      'host' => (string) $dbConfig->get("$configPath.host", DEFAULT_POSTGRES_HOST),
-      'port' => (int) $dbConfig->get("$configPath.port", DEFAULT_POSTGRES_PORT),
-      'username' => (string) ($dbConfig->get("$configPath.username") ?? $dbConfig->get("$configPath.user", DEFAULT_POSTGRES_USER)),
-      'password' => (string) ($dbConfig->get("$configPath.password") ?? ''),
-    ];
   }
 
   /**
-   * @param array{host:string,port:int,username:string,password:string} $config
+   * @param array{host:string,port:int,username:string,password:string,database:string} $config
    */
   private static function createAdministrationConnection(array $config, string $databaseName): PDO
   {
@@ -261,7 +254,8 @@ class PostgreSQLDatabase extends PDO implements SQLDatabaseConnectionInterface
 
   private static function buildDsn(string $host, int $port, string $databaseName): string
   {
-    return "pgsql:host=$host;port=$port;dbname=$databaseName";
+    return 'pgsql:host=' . PostgreSqlConnectionString::literal($host)
+      . ';port=' . $port . ';dbname=' . PostgreSqlConnectionString::literal($databaseName);
   }
 
   private static function getMaintenanceDatabaseName(string $databaseName): string

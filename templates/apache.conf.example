@@ -1,2 +1,15 @@
 <VirtualHost *:80>
+  ServerName example.test
+  DocumentRoot "/srv/assegai/current/public"
+
+  <Directory "/srv/assegai/current/public">
+    Options FollowSymLinks
+    AllowOverride None
+    AllowOverrideList Options DirectorySlash CGIPassAuth RewriteEngine RewriteCond RewriteRule
+    Require all granted
+
+    <Files "index.php">
+      SetHandler "proxy:unix:/run/php/assegai.sock|fcgi://localhost/"
+    </Files>
+  </Directory>
 </VirtualHost>

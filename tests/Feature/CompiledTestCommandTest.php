@@ -45,7 +45,7 @@ beforeEach(function () use ($fixture) {
   mkdir($directory, 0700);
   $fixture->directory = realpath($directory) ?: throw new RuntimeException('Cannot resolve the fixture directory.');
   $fixture->workspace = $fixture->directory . '/application';
-  mkdir($fixture->workspace, 0700);
+  mkdir($fixture->workspace . '/public', 0700, true);
   mkdir($fixture->directory . '/secrets', 0700);
   file_put_contents($fixture->workspace . '/composer.json', '{}');
   // The frontend must not load authored project configuration or bootstrap.
@@ -139,7 +139,7 @@ it('runs test and its alias before authored discovery and hands raw output to on
   if (!function_exists('pcntl_exec')) \PHPUnit\Framework\TestCase::markTestSkipped('POSIX foreground handoff; Windows remains unqualified.');
   $source = dirname(__DIR__, 2);
   $hashes = [];
-  foreach (['composer.json', 'assegai.json', 'app.php', 'bootstrap.php', 'index.php'] as $file) {
+  foreach (['composer.json', 'assegai.json', 'app.php', 'bootstrap.php', 'public/index.php'] as $file) {
     copy($source . '/templates/' . $file, $fixture->workspace . '/' . $file);
     $hashes[$file] = hash_file('sha256', $fixture->workspace . '/' . $file);
   }

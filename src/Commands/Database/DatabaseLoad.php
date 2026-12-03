@@ -3,6 +3,7 @@
 namespace Assegai\Console\Commands\Database;
 
 use Assegai\Console\Core\Database\Enumerations\DatabaseType;
+use Assegai\Console\Core\Database\PostgreSqlConnectionString;
 use Assegai\Console\Core\Database\SQLiteDatabase;
 use Assegai\Console\Exceptions\AssegaiConsoleException;
 use Assegai\Console\Util\Config\DBConfig;
@@ -40,10 +41,10 @@ class DatabaseLoad extends Command
   public function execute(InputInterface $input, OutputInterface $output): int
   {
     $database = (string) $input->getArgument(ParameterKey::DB_NAME->value);
-    $file = (string) $input->getArgument('file');
+    $file = realpath((string) $input->getArgument('file'));
     $type = get_datasource_type($input, $output) ?: throw new AssegaiConsoleException('Database type is not specified. Use the --db-type option to specify the database type.');
 
-    if (! file_exists($file)) {
+    if ($file === false || !is_file($file) || !is_readable($file)) {
       $output->writeln('<error>File not found</error>');
       return Command::FAILURE;
     }
@@ -59,52 +60,31 @@ class DatabaseLoad extends Command
       return Command::FAILURE;
     }
 
-    $configPath = "$type.$database";
-    $output->writeln('');
+    try {
+      if ($type === DatabaseType::SQLITE->value) {
+        $source = $config->dataSource();
+        $command = $this->buildSqliteLoadCommand(
+          SQLiteDatabase::normalizePath((string) ($source['path'] ?? DEFAULT_SQLITE_PATH)), $file,
+        );
+      } else {
+        ['host' => $host, 'port' => $port, 'username' => $user, 'password' => $password, 'database' => $name]
+          = $config->sqlConnection();
+        $command = match (DatabaseType::from($type)) {
+          DatabaseType::MYSQL => $this->buildMySqlLoadCommand('mysql', $host, $port, $user, $password, $name, $file),
+          DatabaseType::MARIADB => $this->buildMySqlLoadCommand(
+            is_installed('mariadb') ? 'mariadb' : 'mysql', $host, $port, $user, $password, $name, $file,
+          ),
+          DatabaseType::POSTGRESQL => $this->buildPostgreSqlLoadCommand($host, $port, $user, $password, $name, $file),
+          DatabaseType::MSSQL => $this->buildMsSqlLoadCommand($host, $port, $user, $password, $name, $file),
+          DatabaseType::SQLITE => throw new \LogicException('SQLite import is handled by the file-based client.'),
+        };
+      }
+    } catch (\InvalidArgumentException|\RuntimeException $error) {
+      $output->writeln($error->getMessage(), OutputInterface::OUTPUT_RAW);
+      return Command::FAILURE;
+    }
 
-    $command = match ($type) {
-      DatabaseType::MYSQL->value => $this->buildMySqlLoadCommand(
-        'mysql',
-        (string) $config->get("$configPath.host", DEFAULT_MYSQL_HOST),
-        (int) $config->get("$configPath.port", DEFAULT_MYSQL_PORT),
-        (string) ($config->get("$configPath.username") ?? $config->get("$configPath.user", DEFAULT_MYSQL_USER)),
-        (string) ($config->get("$configPath.password") ?? ''),
-        $database,
-        $file,
-      ),
-      DatabaseType::MARIADB->value => $this->buildMySqlLoadCommand(
-        is_installed('mariadb') ? 'mariadb' : 'mysql',
-        (string) $config->get("$configPath.host", DEFAULT_MARIADB_HOST),
-        (int) $config->get("$configPath.port", DEFAULT_MARIADB_PORT),
-        (string) ($config->get("$configPath.username") ?? $config->get("$configPath.user", DEFAULT_MARIADB_USER)),
-        (string) ($config->get("$configPath.password") ?? ''),
-        $database,
-        $file,
-      ),
-      DatabaseType::POSTGRESQL->value => $this->buildPostgreSqlLoadCommand(
-        (string) $config->get("$configPath.host", DEFAULT_POSTGRES_HOST),
-        (int) $config->get("$configPath.port", DEFAULT_POSTGRES_PORT),
-        (string) ($config->get("$configPath.username") ?? $config->get("$configPath.user", DEFAULT_POSTGRES_USER)),
-        (string) ($config->get("$configPath.password") ?? ''),
-        $database,
-        $file,
-      ),
-      DatabaseType::SQLITE->value => $this->buildSqliteLoadCommand(
-        SQLiteDatabase::normalizePath((string) $config->get("$configPath.path", DEFAULT_SQLITE_PATH)),
-        $file,
-      ),
-      DatabaseType::MSSQL->value => $this->buildMsSqlLoadCommand(
-        (string) $config->get("$configPath.host", DEFAULT_MSSQL_HOST),
-        (int) $config->get("$configPath.port", DEFAULT_MSSQL_PORT),
-        (string) ($config->get("$configPath.username") ?? $config->get("$configPath.user", DEFAULT_MSSQL_USER)),
-        (string) ($config->get("$configPath.password") ?? ''),
-        $database,
-        $file,
-      ),
-      default => null,
-    };
-
-    if ($command === null || false === shell_exec($command)) {
+    if (false === exec($command, $commandOutput, $exitCode) || $exitCode !== 0) {
       $output->writeln('<error>Failed to load the schema.sql file</error>');
       return Command::FAILURE;
     }
@@ -126,8 +106,8 @@ class DatabaseLoad extends Command
       '-u ' . escapeshellarg($user) . ' ' .
       '-h ' . escapeshellarg($host) . ' ' .
       '-P ' . escapeshellarg((string) $port) . ' ' .
-      '-p' . escapeshellarg($password) . ' ' .
-      escapeshellarg($database) . ' ' .
+      ($password === '' ? '--skip-password' : '--password=' . escapeshellarg($password)) . ' ' .
+      '--database=' . escapeshellarg($database) . ' ' .
       '< ' . escapeshellarg($file);
   }
 
@@ -140,17 +120,17 @@ class DatabaseLoad extends Command
     string $file,
   ): string {
     return 'PGPASSWORD=' . escapeshellarg($password) . ' ' .
-      'psql ' .
+      'psql --no-psqlrc --no-password --set=ON_ERROR_STOP=1 ' .
       '-U ' . escapeshellarg($user) . ' ' .
       '-h ' . escapeshellarg($host) . ' ' .
       '-p ' . escapeshellarg((string) $port) . ' ' .
-      escapeshellarg($database) . ' ' .
+      '--dbname=' . escapeshellarg('dbname=' . PostgreSqlConnectionString::literal($database)) . ' ' .
       '< ' . escapeshellarg($file);
   }
 
   protected function buildSqliteLoadCommand(string $path, string $file): string
   {
-    return 'sqlite3 ' . escapeshellarg($path) . ' < ' . escapeshellarg($file);
+    return 'sqlite3 -bail ' . escapeshellarg($path) . ' < ' . escapeshellarg($file);
   }
 
   protected function buildMsSqlLoadCommand(
@@ -165,7 +145,7 @@ class DatabaseLoad extends Command
       '-S ' . escapeshellarg($host . ',' . $port) . ' ' .
       '-U ' . escapeshellarg($user) . ' ' .
       '-P ' . escapeshellarg($password) . ' ' .
-      '-C ' .
+      '-C -b ' .
       '-d ' . escapeshellarg($database) . ' ' .
       '-i ' . escapeshellarg($file);
   }

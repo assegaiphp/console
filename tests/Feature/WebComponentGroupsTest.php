@@ -147,6 +147,14 @@ it('coordinates aggregate reload and clean termination with hot reload enabled o
   $process = null;
   $pipes = [];
   try {
+    if ($hotReload) {
+      $autoload = getenv('ASSEGAI_TEST_WC_CORE_AUTOLOAD');
+      if (!is_string($autoload) || !is_file($autoload)) {
+        \PHPUnit\Framework\TestCase::markTestSkipped('Set ASSEGAI_TEST_WC_CORE_AUTOLOAD to a Core installation with private reload support.');
+      }
+      mkdir($workspace . '/vendor');
+      symlink($autoload, $workspace . '/vendor/autoload.php');
+    }
     mkdir($workspace . '/bin');
     symlink(groupEsbuildFixture($workspace), $workspace . '/bin/esbuild');
     $environment = getenv();
@@ -159,7 +167,7 @@ it('coordinates aggregate reload and clean termination with hot reload enabled o
     if (!is_resource($process)) { throw new RuntimeException('Cannot start watch command.'); }
     stream_set_blocking($pipes[1], false);
     stream_set_blocking($pipes[2], false);
-    $rootMarker = $workspace . '/public/.assegai/wc-hot-reload.json';
+    $rootMarker = $workspace . '/.cache/assegai/web-components/wc-hot-reload.json';
     $deadline = microtime(true) + 5;
     $original = null;
     $updated = false;
@@ -169,7 +177,7 @@ it('coordinates aggregate reload and clean termination with hot reload enabled o
       $marker = is_file($rootMarker) ? json_decode(file_get_contents($rootMarker) ?: '{}', true) : [];
       $ready = count(glob($workspace . '/.cache/assegai/groups/*/web-components.manifest.json') ?: []) === 2;
       if ($ready && !$hotReload) { $updated = true; break; }
-      if ($ready && $original === null) {
+      if ($ready && $original === null && is_string($marker['version'] ?? null)) {
         $original = $marker['version'] ?? null;
         $file = $workspace . '/src/WebComponents/UserCard/UserCardComponent.wc.ts';
         $timestamp = (int) filemtime($file);
@@ -190,8 +198,9 @@ it('coordinates aggregate reload and clean termination with hot reload enabled o
       usleep(20000);
     } while (microtime(true) < $deadline);
     expect($status['running'])->toBeFalse();
-    foreach ([$rootMarker, $workspace . '/public/.assegai/groups/site/wc-hot-reload.json',
-      $workspace . '/public/.assegai/groups/sandbox/wc-hot-reload.json'] as $marker) {
+    expect($workspace . '/public/.assegai/wc-hot-reload.json')->not->toBeFile();
+    foreach ([$rootMarker, $workspace . '/.cache/assegai/web-components/groups/site/wc-hot-reload.json',
+      $workspace . '/.cache/assegai/web-components/groups/sandbox/wc-hot-reload.json'] as $marker) {
       if ($hotReload) {
         $state = json_decode(file_get_contents($marker) ?: '{}', true);
         expect($state['active'])->toBeFalse();

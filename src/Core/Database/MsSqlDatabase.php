@@ -24,6 +24,9 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
 {
   protected Inspector $inspector;
 
+  /** @var array{host:string,port:int,username:string,password:string,database:string} */
+  private readonly array $connectionConfig;
+
   public function __construct(
     protected string $name,
     protected InputInterface $input,
@@ -40,9 +43,10 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
     $config = self::loadConnectionConfig($this->name, $this->input, $this->output)
       ?? throw new RuntimeException("Database config for {$this->name} not found.");
 
+    $this->connectionConfig = $config;
     try {
       parent::__construct(
-        self::buildDsn($config['host'], $config['port'], $this->name),
+        self::buildDsn($config['host'], $config['port'], $config['database']),
         $config['username'],
         $config['password'],
         self::getDefaultPdoOptions()
@@ -66,7 +70,7 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
 
     try {
       $connection = self::createAdministrationConnection($config);
-      $exists = self::databaseExists($connection, $name);
+      $exists = self::databaseExists($connection, $config['database']);
       $connection = null;
 
       return $exists;
@@ -94,15 +98,15 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
     try {
       $adminConnection = self::createAdministrationConnection($config);
 
-      if (! self::databaseExists($adminConnection, $name)) {
-        $result = $adminConnection->exec(self::buildCreateDatabaseSql($name));
+      if (! self::databaseExists($adminConnection, $config['database'])) {
+        $result = $adminConnection->exec(self::buildCreateDatabaseSql($config['database']));
 
         if ($result === false) {
           $output->writeln("<error>Failed to create the database.</error>\n");
           return Command::FAILURE;
         }
       } else {
-        $output->writeln("<comment>Database $name already exists.</comment>\n");
+        $output->writeln("<comment>Database {$config['database']} already exists.</comment>\n");
       }
 
       $adminConnection = null;
@@ -124,10 +128,9 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
   public function drop(): int
   {
     try {
-      $config = self::loadConnectionConfig($this->name, $this->input, $this->output)
-        ?? throw new RuntimeException("Database config for {$this->name} not found.");
+      $config = $this->connectionConfig;
       $adminConnection = self::createAdministrationConnection($config);
-      $result = $adminConnection->exec(self::buildDropDatabaseSql($this->name));
+      $result = $adminConnection->exec(self::buildDropDatabaseSql($config['database']));
       $adminConnection = null;
 
       if ($result === false) {
@@ -187,7 +190,7 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
   }
 
   /**
-   * @return array{host:string,port:int,username:string,password:string}|null
+   * @return array{host:string,port:int,username:string,password:string,database:string}|null
    */
   private static function loadConnectionConfig(string $name, InputInterface $input, OutputInterface $output): ?array
   {
@@ -207,26 +210,16 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
       return null;
     }
 
-    $configPath = "$type.$name";
-
-    if (is_null($dbConfig->get($configPath))) {
-      $output->writeln([
-        "<error>Database config for $name not found.</error>",
-        "\n<comment>Run `assegai database:configure $name --mssql` to configure the database.</comment>"
-      ]);
+    try {
+      return $dbConfig->sqlConnection();
+    } catch (\InvalidArgumentException|RuntimeException $error) {
+      $output->writeln('<error>' . $error->getMessage() . '</error>');
       return null;
     }
-
-    return [
-      'host' => (string) $dbConfig->get("$configPath.host", DEFAULT_MSSQL_HOST),
-      'port' => (int) $dbConfig->get("$configPath.port", DEFAULT_MSSQL_PORT),
-      'username' => (string) ($dbConfig->get("$configPath.username") ?? $dbConfig->get("$configPath.user", DEFAULT_MSSQL_USER)),
-      'password' => (string) ($dbConfig->get("$configPath.password") ?? ''),
-    ];
   }
 
   /**
-   * @param array{host:string,port:int,username:string,password:string} $config
+   * @param array{host:string,port:int,username:string,password:string,database:string} $config
    */
   private static function createAdministrationConnection(array $config): PDO
   {

@@ -105,6 +105,33 @@ To rotate an existing key, run `assegai key:generate` and confirm, or explicitly
 
 `assegai new` generates the initial key automatically. The key command updates the local `.env` file; deployments that inject `APP_SECRET_KEY` through the process environment or a secret manager must update that value there.
 
+### Database names across environments
+
+Use a stable connection key, such as `lenga_db`, in your application and
+when running Console commands. When a host assigns a different database
+name, set `name` under that key in the environment's private database
+configuration:
+
+```php
+return [
+  'databases' => [
+    'mariadb' => [
+      'lenga_db' => [
+        'name' => 'hosting_lenga_db',
+        // Set the host, user, password and port here.
+      ],
+    ],
+  ],
+];
+```
+
+Run `assegai migration:up lenga_db --mariadb` and keep the migration files
+under `migrations/mariadb/lenga_db/`. Console connects to
+`hosting_lenga_db`. Staging and production can use different physical names
+without changing application code or moving migration files. When `name`
+is omitted, Console uses the connection key as the database name. SQLite
+continues to select its file through `path`.
+
 ### Development
 
 After creating a new project, you can start the development server to preview your application in the browser.
@@ -376,9 +403,9 @@ Omit `--group` to select all configured groups. Without `webComponents.groups`, 
 
 Each group owns its configured JavaScript output and the sibling `.css` output emitted by esbuild. A stylesheet no longer emitted is removed. Cache files are separate under `.cache/assegai/groups/<name>/`: `wc-entry.ts`, `web-components.manifest.json`, and `esbuild-meta.json`. The metafile is esbuild's dependency graph, including transitive input paths and emitted outputs relative to the workspace. Building one group leaves unselected groups' files unchanged. Compiler/runtime builds and deployment uploads remain separate application workflows.
 
-Watch mode detects new, removed and renamed components, including the first component in an empty source directory. It checks directory membership at the configured hot-reload polling interval using the existing watch tick. Esbuild tracks dependency content edits. Successful builds update per-group hot-reload markers and the existing root marker, so Core's existing browser poller observes changes to any selected group. For a configured marker `public/.assegai/wc-hot-reload.json`, group markers live at `public/.assegai/groups/<name>/wc-hot-reload.json`.
+Watch mode detects new, removed and renamed components, including the first component in an empty source directory. Esbuild tracks dependency edits, and Console checks directory membership at the configured polling interval. With a compatible Core, `assegai serve --dev` refreshes the browser when a selected bundle changes. Rebuilds write private status files outside `public/`, and the development server exposes only the current build version to the browser. The old `webComponents.hotReload.path` option and public marker files are no longer used; remove the setting and any stale files from that old marker location when upgrading.
 
-One watch session coordinates the selected groups and stops its children together. Build locks prevent concurrent writers to the same group; another group can be built independently. `serve --dev` watches all configured groups. `--no-hot-reload` retains watch builds without writing browser markers. CLI command failures return a nonzero exit code.
+One watch session coordinates the selected groups and stops its children together. Build locks prevent concurrent writers to the same group; another group can be built independently. `serve --dev` watches all configured groups. `wc:watch --no-hot-reload` rebuilds without browser refresh. With an older Core that lacks private reload support, Console warns and rebuilds without writing markers. CLI command failures return a nonzero exit code.
 
 ## Custom schematics
 

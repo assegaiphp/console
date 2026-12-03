@@ -10,7 +10,9 @@ use Assegai\Console\Core\ServerRuntime;
 use Assegai\Console\Util\BrowserCommand;
 use Assegai\Console\Util\Config\ProjectConfig;
 use Assegai\Console\Util\Path;
-use Assegai\Console\WebComponents\HotReload\WebComponentHotReloadState;
+use Assegai\Console\Util\ProcessRunner;
+use Assegai\Console\WebComponents\HotReload\WebComponentWatchContext;
+use Assegai\Console\WebComponents\WebComponentConfig;
 use LogicException;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -31,6 +33,7 @@ class Serve extends Command
 
   protected ?ProjectConfig $projectConfig = null;
   protected ?bool $open = null;
+  private ?string $webComponentStateDirectory = null;
 
   public function configure(): void
   {
@@ -44,6 +47,7 @@ class Serve extends Command
       ->addOption('build-timeout', null, InputOption::VALUE_REQUIRED, 'Optional compiler candidate limit from 1 to 600 seconds; otherwise use the engine default.')
       ->addOption('port', 'p', InputOption::VALUE_OPTIONAL, 'The port to serve the project on', null)
       ->addOption('host', 'H', InputOption::VALUE_OPTIONAL, 'The host to serve the project on', null)
+      ->addOption('legacy-router', null, InputOption::VALUE_NONE, 'Use the existing root index.php with public/ as the PHP document root.')
       ->addOption('runtime', null, InputOption::VALUE_OPTIONAL, 'The HTTP runtime to serve with (php, openswoole)', null)
       ->addOption('https', 's', InputOption::VALUE_NONE, 'Serve the project over HTTPS')
       ->addOption('root', 'r', InputOption::VALUE_OPTIONAL, 'The root directory to serve the project from', getcwd())
@@ -52,7 +56,13 @@ class Serve extends Command
 
   public function execute(InputInterface $input, OutputInterface $output): int
   {
+    $this->webComponentStateDirectory = null;
     $compiler = $input->getOption('compiler');
+    $legacyRouter = (bool) $input->getOption('legacy-router');
+    if ($legacyRouter && $compiler !== null) {
+      $output->writeln('<error>--legacy-router is available for the native PHP development server.</error>');
+      return Command::FAILURE;
+    }
     if ($compiler !== null && (!is_string($compiler) || !$input->getOption('dev') || $input->getOption('https'))) {
       $output->writeln('<error>--compiler requires --dev and an HTTP development session.</error>');
       return Command::FAILURE;
@@ -77,17 +87,12 @@ class Serve extends Command
       return $this->serveCompiledDevelopment($compiler, $root, $input, $output);
     }
 
-    if (Command::SUCCESS !== $this->exportApiDocsIfConfigured($root, $output)) {
-      return Command::FAILURE;
-    }
-
     $dev = (bool)$input->getOption('dev');
     $port = $input->getOption('port') ?? $this->projectConfig->get('development.server.port') ?? DEFAULT_DEV_SERVER_PORT;
     $host = $input->getOption('host') ?? $this->projectConfig->get('development.server.host') ?? DEFAULT_DEV_SERVER_HOST;
     $runtime = $this->resolveServeRuntime($input);
     $https = $input->getOption('https') ?? false;
     $this->open = $input->getOption('open') ?: $this->projectConfig->get('development.server.openBrowser') ?? false;
-    $router = Path::join($root, 'index.php');
     $bootstrap = Path::join($root, 'bootstrap.php');
     $scheme = $https ? 'https' : 'http';
     $uri = "";
@@ -99,7 +104,12 @@ class Serve extends Command
       return Command::FAILURE;
     }
 
-    $runtimeValidationError = $this->validateRuntimeAvailability($runtime);
+    if ($legacyRouter && $runtime !== 'php') {
+      $output->writeln('<error>--legacy-router is available for the native PHP development server.</error>');
+      return Command::FAILURE;
+    }
+
+    $runtimeValidationError = $this->validateRuntimeAvailability($runtime, $root);
 
     if ($runtimeValidationError !== null) {
       $output->writeln('<error>' . $runtimeValidationError . '</error>');
@@ -113,14 +123,36 @@ class Serve extends Command
       return Command::FAILURE;
     }
 
-    $uri = $this->buildServeUri((string) $host, (int) $port);
     $documentRoot = $this->resolveDocumentRoot($root);
+    if ($documentRoot === null) {
+      $output->writeln('<error>The project needs a real public/ directory before it can start.</error>');
+      return Command::FAILURE;
+    }
+
+    $router = Path::join($legacyRouter ? $root : $documentRoot, 'index.php');
+    $entrypoint = $runtime === 'php' ? $router : $bootstrap;
+    if (!is_file($entrypoint) || is_link($entrypoint)) {
+      $relativeEntrypoint = $runtime === 'php'
+        ? ($legacyRouter ? 'index.php' : 'public/index.php')
+        : 'bootstrap.php';
+      $output->writeln('<error>The project server entrypoint ' . $relativeEntrypoint . ' must be a regular file.</error>');
+      if ($runtime === 'php' && !$legacyRouter && !file_exists($router) && !is_link($router)
+        && is_file(Path::join($root, 'index.php')) && !is_link(Path::join($root, 'index.php'))) {
+        $output->writeln('For an existing project with a root index.php, run assegai serve --legacy-router during migration.');
+      }
+      return Command::FAILURE;
+    }
 
     if ($runtime !== 'php' && $https) {
       $output->writeln('<error>The selected runtime does not support the --https serve path yet.</error>');
       return Command::FAILURE;
     }
 
+    if (Command::SUCCESS !== $this->exportApiDocsIfConfigured($root, $output)) {
+      return Command::FAILURE;
+    }
+
+    $uri = $this->buildServeUri((string) $host, (int) $port);
     $output->writeln($formatter->formatBlock([
       $dev
         ? "Assegai dev server listening on $scheme://$uri using the $runtime runtime"
@@ -129,20 +161,6 @@ class Serve extends Command
     ], 'question', true));
     $output->writeln('');
     $resultCode = 0;
-    $command = $this->buildServeCommand(
-      runtime: $runtime,
-      uri: $uri,
-      workingDirectory: $root,
-      host: (string) $host,
-      port: (int) $port,
-      documentRoot: $documentRoot,
-      router: $router,
-      bootstrap: $bootstrap,
-      https: (bool) $https,
-      certPath: $certPath,
-      keyPath: $keyPath,
-    );
-
     $output->writeln($formatter->formatBlock("Serving the project on $uri", 'question', true), OutputInterface::VERBOSITY_VERBOSE);
     if ($this->canOpenBrowser()) {
       $output->writeln([
@@ -171,7 +189,22 @@ class Serve extends Command
         }
       }
 
-      $resultCode = $this->runServeCommand($command, $root);
+      $resultCode = $this->runServeCommand($this->buildServeCommand(
+        runtime: $runtime,
+        uri: $uri,
+        workingDirectory: $root,
+        host: (string) $host,
+        port: (int) $port,
+        documentRoot: $documentRoot,
+        router: $router,
+        bootstrap: $bootstrap,
+        https: (bool) $https,
+        certPath: $certPath,
+        keyPath: $keyPath,
+      ), $root);
+    } catch (\InvalidArgumentException | RuntimeException $error) {
+      $output->writeln($error->getMessage(), OutputInterface::OUTPUT_RAW);
+      return Command::FAILURE;
     } finally {
       if ($dev) {
         $this->stopWebComponentWatchProcess($watchProcess, $root);
@@ -275,12 +308,12 @@ class Serve extends Command
       return false;
     }
 
-    $command = (PHP_OS_FAMILY === 'Windows' ? '' : 'exec ') . sprintf(
-      '%s %s wc:watch --directory %s',
-      escapeshellarg(PHP_BINARY),
-      escapeshellarg($entrypoint),
-      escapeshellarg($root)
-    );
+    $command = [PHP_BINARY, $entrypoint, 'wc:watch', '--directory', $root];
+    $environment = null;
+    if (WebComponentConfig::isHotReloadEnabled($root)) {
+      $this->webComponentStateDirectory = WebComponentWatchContext::stateDirectory($root);
+      $environment = [WebComponentWatchContext::STATE_ENV => $this->webComponentStateDirectory] + getenv();
+    }
 
     $descriptors = [
       0 => ['file', 'php://stdin', 'r'],
@@ -288,7 +321,7 @@ class Serve extends Command
       2 => ['file', 'php://stderr', 'w'],
     ];
 
-    $process = proc_open($command, $descriptors, $pipes, $root);
+    $process = proc_open($command, $descriptors, $pipes, $root, $environment);
 
     if (!is_resource($process)) {
       return false;
@@ -319,7 +352,6 @@ class Serve extends Command
       proc_close($process);
     }
 
-    (new WebComponentHotReloadState($root))->deactivate();
   }
 
   protected function runServeCommand(string $command, string $workingDirectory): int
@@ -360,25 +392,30 @@ class Serve extends Command
     return ServerRuntime::tryFrom($runtime === 'swoole' ? 'openswoole' : $runtime)?->value;
   }
 
-  protected function validateRuntimeAvailability(string $runtime): ?string
+  protected function validateRuntimeAvailability(string $runtime, string $root): ?string
   {
     if ($runtime !== 'openswoole') {
       return null;
     }
 
-    $inspectorClass = 'Assegai\Core\Runtimes\OpenSwoole\OpenSwooleRuntimeInspector';
-
-    if (!class_exists($inspectorClass)) {
-      return 'The installed framework does not expose OpenSwoole runtime inspection.';
+    $autoload = Path::join($root, 'vendor', 'autoload.php');
+    if (!is_file($autoload)) {
+      return 'Install the project dependencies before serving with OpenSwoole.';
     }
-
-    $inspector = new $inspectorClass();
-
-    if (!is_object($inspector) || !method_exists($inspector, 'getAvailabilityError')) {
-      return 'The installed framework does not expose OpenSwoole runtime inspection.';
+    $probe = <<<'PHP'
+      require $argv[1];
+      $class = 'Assegai\Core\Runtimes\OpenSwoole\OpenSwooleRuntimeInspector';
+      $error = class_exists($class) && method_exists($class, 'getAvailabilityError')
+        ? (new $class())->getAvailabilityError()
+        : 'The installed framework does not expose OpenSwoole runtime inspection.';
+      echo json_encode($error, JSON_THROW_ON_ERROR);
+      PHP;
+    try {
+      $result = (new ProcessRunner())->run([PHP_BINARY, '-r', $probe, '--', $autoload], $root, 5, 4096);
+      $availabilityError = $result->successful ? json_decode($result->stdout, flags: JSON_THROW_ON_ERROR) : false;
+    } catch (\JsonException | RuntimeException) {
+      return 'Failed to determine OpenSwoole runtime availability.';
     }
-
-    $availabilityError = $inspector->getAvailabilityError();
 
     return is_string($availabilityError) || $availabilityError === null
       ? $availabilityError
@@ -541,22 +578,31 @@ class Serve extends Command
     return $environmentPrefix . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($bootstrap);
   }
 
-  protected function resolveDocumentRoot(string $workingDirectory): string
+  protected function resolveDocumentRoot(string $workingDirectory): ?string
   {
-    $publicDirectory = Path::join($workingDirectory, 'public');
+    $expected = Path::join($workingDirectory, 'public');
+    $resolved = realpath($expected);
 
-    return is_dir($publicDirectory) ? $publicDirectory : $workingDirectory;
+    return $resolved !== false && is_dir($resolved) && Path::normalize($resolved) === $expected
+      ? $resolved
+      : null;
   }
 
   protected function buildRuntimeEnvironmentPrefix(string $runtime, string $host, int $port, string $workingDirectory): string
   {
-    return sprintf(
+    $prefix = sprintf(
       'ASSEGAI_RUNTIME=%s ASSEGAI_HOST=%s ASSEGAI_PORT=%s ASSEGAI_WORKING_DIR=%s',
       escapeshellarg($runtime),
       escapeshellarg($host),
       escapeshellarg((string) $port),
       escapeshellarg($workingDirectory),
     );
+    $prefix .= ' ' . WebComponentWatchContext::LAUNCH_ENV . '=' . ($this->webComponentStateDirectory === null ? '0' : '1');
+    if ($this->webComponentStateDirectory !== null) {
+      $prefix .= ' ' . WebComponentWatchContext::STATE_ENV . '=' . escapeshellarg($this->webComponentStateDirectory);
+    }
+
+    return $prefix;
   }
 
 

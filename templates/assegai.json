@@ -19,9 +19,7 @@
       "openswoole": {
         "workerNum": 1,
         "taskWorkerNum": 0,
-        "maxRequest": 0,
-        "enableCoroutine": true,
-        "hookFlags": "all"
+        "maxRequest": 0
       }
     }
   },
@@ -58,7 +56,6 @@
     "buildOnDumpAutoload": false,
     "hotReload": {
       "enabled": true,
-      "path": "public/.assegai/wc-hot-reload.json",
       "pollInterval": 1000,
       "ttl": 43200
     }
