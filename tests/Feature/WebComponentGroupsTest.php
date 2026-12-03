@@ -150,7 +150,7 @@ it('coordinates aggregate reload and clean termination with hot reload enabled o
     if ($hotReload) {
       $autoload = getenv('ASSEGAI_TEST_WC_CORE_AUTOLOAD');
       if (!is_string($autoload) || !is_file($autoload)) {
-        test()->markTestSkipped('Set ASSEGAI_TEST_WC_CORE_AUTOLOAD to a Core installation with private reload support.');
+        \PHPUnit\Framework\TestCase::markTestSkipped('Set ASSEGAI_TEST_WC_CORE_AUTOLOAD to a Core installation with private reload support.');
       }
       mkdir($workspace . '/vendor');
       symlink($autoload, $workspace . '/vendor/autoload.php');

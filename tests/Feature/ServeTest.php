@@ -186,6 +186,7 @@ describe('Serve', function () {
     try {
       rename($workspace . '/public/index.php', $workspace . '/index.php');
       $command = new class extends Serve {
+        /** @var list<string> */
         public array $commands = [];
 
         protected function runServeCommand(string $command, string $workingDirectory): int
@@ -216,7 +217,7 @@ describe('Serve', function () {
       unlink($workspace . '/public/index.php');
       rmdir($workspace . '/public');
       if ($symlink && !symlink($workspace, $workspace . '/public')) {
-        test()->markTestSkipped('This filesystem cannot create directory symlinks.');
+        \PHPUnit\Framework\TestCase::markTestSkipped('This filesystem cannot create directory symlinks.');
       }
 
       $command = new class extends Serve {

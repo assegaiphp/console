@@ -228,7 +228,7 @@ TS,
         /** @var array<int, mixed> */
         public array $calls = [];
 
-        protected function resolveReloadFilename(string $workspace): ?\Closure
+        protected function resolveReloadFilename(string $workspace): \Closure
         {
           return static fn (?string $group): string => $workspace . '/.cache/web-components/wc-hot-reload.json';
         }

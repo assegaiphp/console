@@ -318,12 +318,17 @@ describe('New project defaults', function () {
   it('routes requests through Core instead of serving assets in the front controller', function () {
     $frontController = file_get_contents(__DIR__ . '/../../templates/public/index.php');
 
-    expect($frontController)
-      ->toContain("PHP_SAPI === 'cli-server'")
-      ->toContain("realpath(" . '$documentRoot' . ") !== __DIR__")
-      ->toContain("require dirname(__DIR__) . '/bootstrap.php';")
-      ->not->toContain('return false;')
-      ->not->toContain('readfile(');
+    if ($frontController === false) {
+      throw new RuntimeException('The public front controller template could not be read.');
+    }
+
+    expect($frontController)->toContain(
+      "PHP_SAPI === 'cli-server'",
+      'realpath($documentRoot) !== __DIR__',
+      "require dirname(__DIR__) . '/bootstrap.php';",
+    );
+    expect(str_contains($frontController, 'return false;'))->toBeFalse()
+      ->and(str_contains($frontController, 'readfile('))->toBeFalse();
   });
 
   it('ships a starter view that renders props without declaring them', function () {

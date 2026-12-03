@@ -22,8 +22,9 @@ describe('Project template defaults', function () {
     expect($config['development']['server']['openswoole']['workerNum'])->toBe(1);
     expect($config['development']['server']['openswoole']['taskWorkerNum'])->toBe(0);
     expect($config['development']['server']['openswoole']['maxRequest'])->toBe(0);
-    expect($config['development']['server']['openswoole'])->not->toHaveKey('enableCoroutine')
-      ->not->toHaveKey('hookFlags');
+    $openswoole = $config['development']['server']['openswoole'];
+    expect(array_key_exists('enableCoroutine', $openswoole))->toBeFalse()
+      ->and(array_key_exists('hookFlags', $openswoole))->toBeFalse();
     expect($config['cli']['schematics']['paths'])->toBe(['schematics']);
     expect($config['cli']['schematics']['discoverPackages'])->toBeTrue();
     expect($config['cli']['schematics']['allowOverrides'])->toBeFalse();
