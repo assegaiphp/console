@@ -24,7 +24,7 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
 {
   protected Inspector $inspector;
 
-  /** @var array{host:string,port:int,username:string,password:string,database:string} */
+  /** @var array{host:string,port:int,username:string,password:string,database:string,trustServerCertificate:bool} */
   private readonly array $connectionConfig;
 
   public function __construct(
@@ -46,7 +46,7 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
     $this->connectionConfig = $config;
     try {
       parent::__construct(
-        self::buildDsn($config['host'], $config['port'], $config['database']),
+        self::buildDsn($config['host'], $config['port'], $config['database'], $config['trustServerCertificate']),
         $config['username'],
         $config['password'],
         self::getDefaultPdoOptions()
@@ -190,7 +190,7 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
   }
 
   /**
-   * @return array{host:string,port:int,username:string,password:string,database:string}|null
+   * @return array{host:string,port:int,username:string,password:string,database:string,trustServerCertificate:bool}|null
    */
   private static function loadConnectionConfig(string $name, InputInterface $input, OutputInterface $output): ?array
   {
@@ -211,7 +211,7 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
     }
 
     try {
-      return $dbConfig->sqlConnection();
+      return [...$dbConfig->sqlConnection(), 'trustServerCertificate' => $dbConfig->sqlServerTrustsCertificate()];
     } catch (\InvalidArgumentException|RuntimeException $error) {
       $output->writeln('<error>' . $error->getMessage() . '</error>');
       return null;
@@ -219,12 +219,12 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
   }
 
   /**
-   * @param array{host:string,port:int,username:string,password:string,database:string} $config
+   * @param array{host:string,port:int,username:string,password:string,database:string,trustServerCertificate:bool} $config
    */
   private static function createAdministrationConnection(array $config): PDO
   {
     return new PDO(
-      self::buildDsn($config['host'], $config['port'], 'master'),
+      self::buildDsn($config['host'], $config['port'], 'master', $config['trustServerCertificate']),
       $config['username'],
       $config['password'],
       self::getDefaultPdoOptions()
@@ -239,9 +239,10 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
     return $statement->fetchColumn() !== false;
   }
 
-  private static function buildDsn(string $host, int $port, string $databaseName): string
+  private static function buildDsn(string $host, int $port, string $databaseName, bool $trustServerCertificate): string
   {
-    return "sqlsrv:Server=$host,$port;Database=$databaseName;Encrypt=yes;TrustServerCertificate=yes";
+    $trust = $trustServerCertificate ? 'yes' : 'no';
+    return "sqlsrv:Server=$host,$port;Database=$databaseName;Encrypt=yes;TrustServerCertificate=$trust";
   }
 
   /**
