@@ -81,6 +81,8 @@ it('keeps new projects native PHP by default', function () {
     expect(is_file($parent . '/demo/src/AppModule.php'))->toBeTrue();
     expect(is_file($parent . '/demo/src/AppModule.ppphp'))->toBeFalse();
     expect(file_get_contents($parent . '/operations'))->toBe("install\n");
+    $composer = json_decode(file_get_contents($parent . '/demo/composer.json') ?: '', true);
+    expect($composer['require'][PACKAGE_NAME_CORE])->toBe('^0.11.1');
   });
 });
 
@@ -109,6 +111,8 @@ it('creates mixed sources and requires the complete compiler and Composer sequen
     $config = json_decode(file_get_contents($parent . '/demo/assegai.json') ?: '', true);
     expect($config['language'])->toBe('ppphp');
     expect($config['sourceNamespace'])->toBe('Acme\\Demo');
+    $composer = json_decode(file_get_contents($parent . '/demo/composer.json') ?: '', true);
+    expect($composer['require'][PACKAGE_NAME_CORE])->toBe('^0.11.1');
     expect($tester->getDisplay())->toContain('Project ready.');
   });
 });

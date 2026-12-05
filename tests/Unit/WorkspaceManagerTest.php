@@ -135,7 +135,7 @@ describe('Workspace manager', function () {
 
       expect($composer)->toBeArray();
       expect($composer['require']['php'])->toBe('^' . MIN_PHP_VERSION);
-      expect($composer['require'][PACKAGE_NAME_CORE])->toBe('~0.11.1');
+      expect($composer['require'][PACKAGE_NAME_CORE])->toBe('^0.11.1');
       expect($composer['scripts']['start'])->toBe('php -S localhost:5000 -t public public/index.php');
       expect(file_get_contents($workspace . '/my-blog-api/public/.htaccess'))->toBe(
         file_get_contents(__DIR__ . '/../../templates/public/.htaccess')

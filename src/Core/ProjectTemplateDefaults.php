@@ -2,6 +2,7 @@
 
 namespace Assegai\Console\Core;
 
+use Assegai\Console\Core\Packages\FirstPartyPackageCatalog;
 use Assegai\Console\Util\Path;
 
 /**
@@ -30,7 +31,7 @@ class ProjectTemplateDefaults
     }
 
     $requirements['php'] = '^' . MIN_PHP_VERSION;
-    $requirements[PACKAGE_NAME_CORE] = RECOMMENDED_CORE_VERSION_CONSTRAINT;
+    $requirements[PACKAGE_NAME_CORE] = FirstPartyPackageCatalog::projectConstraint(RECOMMENDED_CORE_VERSION_CONSTRAINT);
     ksort($requirements);
     $config['require'] = $requirements;
 
@@ -201,7 +202,6 @@ class ProjectTemplateDefaults
         'ext-pdo' => '*',
         'ext-curl' => '*',
         'vlucas/phpdotenv' => '^5.4',
-        PACKAGE_NAME_CORE => RECOMMENDED_CORE_VERSION_CONSTRAINT,
       ],
     ];
   }

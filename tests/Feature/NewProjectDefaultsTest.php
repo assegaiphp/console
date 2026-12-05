@@ -68,6 +68,24 @@ describe('New project defaults', function () {
     expect($authConfig['session']['name'])->toBe('assegai_session');
   });
 
+  it('writes a caret constraint when the database setup adds ORM', function () {
+    $workspace = createNewProjectDefaultsWorkspace();
+    $installer = new class(new MockInput(), new MockOutput(), new FormatterHelper(), new QuestionHelper(), $workspace) extends DatabaseInstaller {
+      public function install(): int
+      {
+        return $this->installOrmPackage();
+      }
+    };
+
+    try {
+      expect($installer->install())->toBe(Command::SUCCESS);
+      $composer = json_decode(file_get_contents($workspace . '/composer.json') ?: '', true);
+      expect($composer['require'][PACKAGE_NAME_ORM])->toBe('^0.11.0');
+    } finally {
+      deleteNewProjectDefaultsWorkspace($workspace);
+    }
+  });
+
   it('forces ansi when generating the default users resource', function () {
     $installer = new class(
       new MockInput(),

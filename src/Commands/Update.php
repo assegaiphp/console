@@ -561,6 +561,7 @@ class Update extends Command
         if (!is_string($constraint) || BundledRelease::inventory()->requirementIssues($packageName, $constraint) !== []) {
           throw new RuntimeException("Please review $packageName in $section: its custom or newer requirement conflicts with the coordinated release plan. No project files were changed.");
         }
+        $composerConfig[$section][$packageName] = FirstPartyPackageCatalog::projectConstraint($constraint);
         $packages[] = $packageName;
       }
     }

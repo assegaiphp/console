@@ -3,6 +3,17 @@
 use Assegai\Console\Core\Packages\FirstPartyPackageCatalog;
 use PHPUnit\Framework\Assert;
 
+it('writes caret project ranges without changing their supported versions', function (string $from, string $to) {
+  expect(FirstPartyPackageCatalog::projectConstraint($from))->toBe($to)
+    ->and(\Assegai\Console\Util\ComposerManifest::removesSupport($from, $to))->toBeFalse()
+    ->and(\Assegai\Console\Util\ComposerManifest::removesSupport($to, $from))->toBeFalse();
+})->with([
+  ['~0.11.2', '^0.11.2'],
+  ['~1.2.1', '^1.2.1 <1.3'],
+  ['~0.0.3', '^0.0 >=0.0.3'],
+  ['^0.10.1 || ~0.11.0', '^0.10.1 || ~0.11.0'],
+]);
+
 describe('FirstPartyPackageCatalog', function () {
   it('preserves later patches on the reviewed line and rejects unresolvable or different lines', function () {
     $inventory = Assegai\Console\Releases\BundledRelease::inventory();
