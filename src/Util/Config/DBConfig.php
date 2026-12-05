@@ -128,20 +128,43 @@ class DBConfig implements ConfigInterface
   public function sqlConnection(): array
   {
     $config = $this->dataSource();
-    [$host, $port, $user] = match (DatabaseType::from($this->type)) {
+    $type = DatabaseType::from($this->type);
+    [$host, $port, $user] = match ($type) {
       DatabaseType::MYSQL => [DEFAULT_MYSQL_HOST, DEFAULT_MYSQL_PORT, DEFAULT_MYSQL_USER],
       DatabaseType::MARIADB => [DEFAULT_MARIADB_HOST, DEFAULT_MARIADB_PORT, DEFAULT_MARIADB_USER],
       DatabaseType::POSTGRESQL => [DEFAULT_POSTGRES_HOST, DEFAULT_POSTGRES_PORT, DEFAULT_POSTGRES_USER],
       DatabaseType::MSSQL => [DEFAULT_MSSQL_HOST, DEFAULT_MSSQL_PORT, DEFAULT_MSSQL_USER],
       DatabaseType::SQLITE => throw new RuntimeException('SQLite uses a configured file path.'),
     };
+    $host = (string) ($config['host'] ?? $host);
+    if ($type === DatabaseType::MSSQL && preg_match('/[;{}\x00-\x1f\x7f]/', $host) === 1) {
+      throw new \InvalidArgumentException('SQL Server host must be a single server name.');
+    }
     return [
-      'host' => (string) ($config['host'] ?? $host),
+      'host' => $host,
       'port' => (int) ($config['port'] ?? $port),
       'username' => (string) ($config['username'] ?? $config['user'] ?? $user),
       'password' => (string) ($config['password'] ?? ''),
       'database' => DatabaseName::resolve($this->name, $config),
     ];
+  }
+
+  public function sqlServerTrustsCertificate(): bool
+  {
+    $config = $this->dataSource();
+    $value = array_key_exists('trustServerCertificate', $config)
+      ? $config['trustServerCertificate']
+      : ($config['trust_server_certificate'] ?? null);
+
+    if ($value === null) {
+      return false;
+    }
+    if (!is_bool($value) && !is_int($value) && !is_string($value) && !is_float($value)) {
+      throw new \InvalidArgumentException('SQL Server trustServerCertificate must be a boolean.');
+    }
+
+    return filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE)
+      ?? throw new \InvalidArgumentException('SQL Server trustServerCertificate must be a boolean.');
   }
 
   /**

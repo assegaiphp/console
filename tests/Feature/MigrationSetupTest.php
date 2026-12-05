@@ -77,16 +77,23 @@ function migrationSetupColumn(PDO $connection, string $sql): mixed
 }
 
 describe('migration:setup', function () {
-  it('resolves a named SQL connection from name or its logical key only', function () {
+  it('resolves the physical SQL database from database, name, or the logical key in that order', function () {
     $workspace = createMigrationSetupWorkspace(['mariadb' => [
-      'overridden' => ['name' => 'hosting_db', 'database' => 'ignored_db'],
-      'fallback' => ['database' => 'ignored_db'],
+      'conflicting' => ['database' => 'primary_db', 'name' => 'alternate_db'],
+      'database_only' => ['database' => 'configured_db'],
+      'name_only' => ['name' => 'alias_db'],
       'unmapped' => ['host' => 'localhost'],
     ]]);
     $previousWorkingDirectory = getcwd() ?: throw new RuntimeException('Could not determine the test working directory.');
     try {
       chdir($workspace);
-      foreach (['overridden' => 'hosting_db', 'fallback' => 'fallback', 'unmapped' => 'unmapped'] as $logical => $physical) {
+      $targets = [
+        'conflicting' => 'primary_db',
+        'database_only' => 'configured_db',
+        'name_only' => 'alias_db',
+        'unmapped' => 'unmapped',
+      ];
+      foreach ($targets as $logical => $physical) {
         $config = new DBConfig(new ArrayInput([]), new NullOutput(), $logical, 'mariadb');
         expect($config->load())->toBe(Command::SUCCESS);
         expect($config->physicalDatabaseName())->toBe($physical);
@@ -97,52 +104,181 @@ describe('migration:setup', function () {
     }
   });
 
-  it('requires a configured key and sends the resolved database or file to the selected import client', function (string $type) {
-    $workspace = createMigrationSetupWorkspace([$type => ['logical.key' => [
-      'name' => 'physical tenant',
-      'path' => 'tenant.sqlite',
-    ]]]);
+  it('imports the configured target using private client credentials and the actual script', function (
+    string $type, string $client, array $trust, bool $go, bool $trustExpected,
+  ) {
+    if (PHP_OS_FAMILY === 'Windows') {
+      \PHPUnit\Framework\TestCase::markTestSkipped('The fake client uses a Unix interpreter directive.');
+    }
+
+    $driver = DatabaseType::from($type);
+    $password = 'synthetic:pass\\with"quotes';
+    $connection = ['host' => 'test.invalid', 'username' => 'fixture', 'password' => $password, ...$trust];
+    $workspace = createMigrationSetupWorkspace([$type => [
+      'database.only' => ['database' => 'first tenant', 'path' => 'first.sqlite', ...$connection],
+      'logical.key' => ['database' => 'physical tenant', 'name' => 'alternate tenant', 'path' => 'tenant.sqlite', ...$connection],
+    ]]);
+    $previous = getcwd() ?: throw new RuntimeException('Missing test working directory.');
+    $environment = ['PATH' => getenv('PATH'), 'MYSQL_PWD' => getenv('MYSQL_PWD'),
+      'PGPASSWORD' => getenv('PGPASSWORD'), 'SQLCMDPASSWORD' => getenv('SQLCMDPASSWORD'),
+      'OSQLPASSWORD' => getenv('OSQLPASSWORD')];
+    $file = "$workspace/schema with spaces.sql";
+    $receipt = "$workspace/import-receipt";
+    $script = <<<'PHP_SCRIPT'
+<?php
+$client = basename($argv[0]);
+if ($argv === [$argv[0], '--help']) {
+  if (getenv('SQLCMDPASSWORD') !== false || getenv('OSQLPASSWORD') !== false) {
+    exit(2);
+  }
+  echo is_file('go-sqlcmd') ? '      --sqlconfig string' : 'Microsoft SQL Server Command Line Tool';
+  exit;
+}
+$args = array_slice($argv, 1);
+$fileArg = array_search('-i', $args, true);
+$input = $fileArg === false ? stream_get_contents(STDIN) : file_get_contents($args[$fileArg + 1]);
+$file = match ($client) {
+  'mariadb', 'mysql' => substr($args[0], strlen('--defaults-file=')),
+  'psql' => getenv('PGPASSFILE'),
+  default => false,
+};
+file_put_contents('import-receipt', json_encode([
+  'client' => $client,
+  'args' => $args,
+  'input' => $input,
+  'file' => $file,
+  'fileMode' => $file === false ? null : fileperms($file) & 0777,
+  'directoryMode' => $file === false ? null : fileperms(dirname($file)) & 0777,
+  'credentials' => $file === false ? null : file_get_contents($file),
+  'passwordEnv' => getenv('SQLCMDPASSWORD'),
+  'mysqlPasswordEnv' => getenv('MYSQL_PWD'),
+  'pgPasswordEnv' => getenv('PGPASSWORD'),
+], JSON_THROW_ON_ERROR));
+if (is_file('import-fails')) {
+  fwrite(STDERR, 'private client diagnostics');
+  exit(9);
+}
+PHP_SCRIPT;
+
+    try {
+      chdir($workspace);
+      putenv("PATH=$workspace" . PATH_SEPARATOR . ($environment['PATH'] ?: ''));
+      foreach (['MYSQL_PWD', 'PGPASSWORD', 'SQLCMDPASSWORD', 'OSQLPASSWORD'] as $variable) {
+        putenv("$variable=inherited synthetic password");
+      }
+      file_put_contents("$workspace/$client", '#!' . PHP_BINARY . "\n" . $script);
+      chmod("$workspace/$client", 0700);
+      if ($go) {
+        touch("$workspace/go-sqlcmd");
+      }
+      file_put_contents($file, "SELECT 1;\n");
+      $test = new CommandTester(new DatabaseLoad());
+      $arguments = ["--$type" => true, 'file' => $file];
+      expect($test->execute([ParameterKey::DB_NAME->value => 'unknown', ...$arguments]))->toBe(Command::FAILURE)
+        ->and(is_file($receipt))->toBeFalse()
+        ->and($test->getDisplay())->toContain('Configure the');
+
+      expect($test->execute([ParameterKey::DB_NAME->value => 'database.only', ...$arguments]))->toBe(Command::SUCCESS);
+      $json = file_get_contents($receipt);
+      if ($json === false) {
+        throw new RuntimeException('Missing fake client receipt.');
+      }
+      $seen = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+      $root = realpath($workspace) ?: $workspace;
+      match ($driver) {
+        DatabaseType::MYSQL, DatabaseType::MARIADB => expect($seen['args'])->toContain('--database=first tenant'),
+        DatabaseType::POSTGRESQL => expect($seen['args'])->toContain("--dbname=dbname='first tenant'"),
+        DatabaseType::MSSQL => expect($seen['args'])->toContain('first tenant'),
+        DatabaseType::SQLITE => expect($seen['args'])->toContain("$root/first.sqlite"),
+      };
+      if (is_string($seen['file'])) {
+        expect(is_dir(dirname($seen['file'])))->toBeFalse();
+      }
+
+      $arguments[ParameterKey::DB_NAME->value] = 'logical.key';
+      foreach ([Command::SUCCESS, Command::FAILURE] as $status) {
+        if ($status === Command::FAILURE) {
+          touch("$workspace/import-fails");
+        }
+        expect($test->execute($arguments))->toBe($status);
+        $json = file_get_contents($receipt);
+        if ($json === false) {
+          throw new RuntimeException('Missing fake client receipt.');
+        }
+        $seen = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        expect($seen['client'])->toBe($client)
+          ->and($seen['input'])->toBe("SELECT 1;\n")
+          ->and(json_encode($seen['args'], JSON_THROW_ON_ERROR))->not->toContain('synthetic')
+          ->and($test->getDisplay())->not->toContain('private client diagnostics');
+
+        match ($driver) {
+          DatabaseType::MYSQL, DatabaseType::MARIADB => expect($seen['args'])->toContain('--database=physical tenant')
+            ->and($seen['credentials'])->toBe("[client]\npassword=\"synthetic:pass\\\\with\\\"quotes\"\n")
+            ->and($seen['mysqlPasswordEnv'])->toBeFalse(),
+          DatabaseType::POSTGRESQL => expect($seen['args'])->toContain("--dbname=dbname='physical tenant'", '--set=ON_ERROR_STOP=1')
+            ->and($seen['credentials'])->toBe("test.invalid:5432:physical tenant:fixture:synthetic\\:pass\\\\with\"quotes\n")
+            ->and($seen['pgPasswordEnv'])->toBeFalse(),
+          DatabaseType::MSSQL => expect($seen['args'])->toBe([
+            '-S', 'test.invalid,1433', '-U', 'fixture', '-N',
+            ...($go ? ['true'] : []), ...($trustExpected ? ['-C'] : []), '-b', '-d', 'physical tenant',
+            '-i', (realpath($file) ?: $file),
+          ])->and($seen['passwordEnv'])->toBe($password),
+          DatabaseType::SQLITE => expect($seen['args'])->toBe(['-bail', (realpath($workspace) ?: $workspace) . '/tenant.sqlite'])
+            ->and($seen['file'])->toBeFalse(),
+        };
+
+        if (is_string($seen['file'])) {
+          expect($seen['fileMode'])->toBe(0600)
+            ->and($seen['directoryMode'])->toBe(0700)
+            ->and(is_dir(dirname($seen['file'])))->toBeFalse();
+        }
+      }
+    } finally {
+      foreach ($environment as $variable => $value) {
+        putenv($value === false ? $variable : "$variable=$value");
+      }
+      chdir($previous);
+      deleteMigrationSetupWorkspace($workspace);
+    }
+  })->with([
+    'MySQL' => ['mysql', 'mysql', [], false, false],
+    'MariaDB' => ['mariadb', 'mariadb', [], false, false],
+    'PostgreSQL' => ['pgsql', 'psql', [], false, false],
+    'SQL Server ODBC default' => ['mssql', 'sqlcmd', [], false, false],
+    'SQL Server Go opt-in' => ['mssql', 'sqlcmd', ['trust_server_certificate' => 'true'], true, true],
+    'SQL Server Go explicit false' => ['mssql', 'sqlcmd', ['trustServerCertificate' => 'false'], true, false],
+    'SQLite' => ['sqlite', 'sqlite3', [], false, false],
+  ]);
+
+  it('validates the SQL Server certificate setting for PDO and rejects malformed opt-ins', function () {
+    $workspace = createMigrationSetupWorkspace(['mssql' => [
+      'default' => [], 'legacy' => ['trust_server_certificate' => 'yes'],
+      'precedence' => ['trustServerCertificate' => false, 'trust_server_certificate' => true],
+      'invalid' => ['trustServerCertificate' => 'unexpected'],
+      'invalid_host' => ['host' => 'test.invalid;invalid'],
+    ]]);
     $previous = getcwd() ?: throw new RuntimeException('Missing test working directory.');
     try {
       chdir($workspace);
-      file_put_contents("$workspace/schema.sql", 'SELECT 1;');
-      $command = new class extends DatabaseLoad {
-        /** @var list<string> */
-        public array $destinations = [];
-
-        protected function buildMySqlLoadCommand(string $binary, string $host, int $port, string $user, string $password, string $database, string $file): string {
-          return $this->record($database);
-        }
-
-        protected function buildPostgreSqlLoadCommand(string $host, int $port, string $user, string $password, string $database, string $file): string {
-          return $this->record($database);
-        }
-
-        protected function buildSqliteLoadCommand(string $path, string $file): string {
-          return $this->record($path);
-        }
-
-        protected function buildMsSqlLoadCommand(string $host, int $port, string $user, string $password, string $database, string $file): string {
-          return $this->record($database);
-        }
-
-        private function record(string $destination): string {
-          $this->destinations[] = $destination;
-          return 'true';
-        }
-      };
-      $test = new CommandTester($command);
-      $arguments = ["--$type" => true, 'file' => "$workspace/schema.sql"];
-      expect($test->execute([ParameterKey::DB_NAME->value => 'unknown', ...$arguments]))->toBe(Command::FAILURE)
-        ->and($command->destinations)->toBe([])
-        ->and($test->getDisplay())->toContain('Configure the');
-      expect($test->execute([ParameterKey::DB_NAME->value => 'logical.key', ...$arguments]))->toBe(Command::SUCCESS)
-        ->and($command->destinations)->toBe([$type === 'sqlite' ? (realpath($workspace) ?: $workspace) . '/tenant.sqlite' : 'physical tenant']);
+      $method = new ReflectionMethod(\Assegai\Console\Core\Database\MsSqlDatabase::class, 'buildDsn');
+      foreach (['default' => false, 'legacy' => true, 'precedence' => false] as $key => $trust) {
+        $config = new DBConfig(new ArrayInput([]), new NullOutput(), $key, 'mssql');
+        expect($config->load())->toBe(Command::SUCCESS)
+          ->and($config->sqlServerTrustsCertificate())->toBe($trust)
+          ->and($method->invoke(null, 'test.invalid', 1433, 'fixture', $config->sqlServerTrustsCertificate()))
+          ->toBe('sqlsrv:Server=test.invalid,1433;Database=fixture;Encrypt=yes;TrustServerCertificate=' . ($trust ? 'yes' : 'no'));
+      }
+      $config = new DBConfig(new ArrayInput([]), new NullOutput(), 'invalid', 'mssql');
+      expect($config->load())->toBe(Command::SUCCESS);
+      expect($config->sqlServerTrustsCertificate(...))->toThrow(InvalidArgumentException::class);
+      $config = new DBConfig(new ArrayInput([]), new NullOutput(), 'invalid_host', 'mssql');
+      expect($config->load())->toBe(Command::SUCCESS);
+      expect($config->sqlConnection(...))->toThrow(InvalidArgumentException::class, 'SQL Server host');
     } finally {
       chdir($previous);
       deleteMigrationSetupWorkspace($workspace);
     }
-  })->with(['mysql', 'mariadb', 'pgsql', 'mssql', 'sqlite']);
+  });
 
   it('uses the logical migration directory and physical MySQL-family database for setup, up, list and down', function (string $type) {
     $port = filter_var(getenv('ASSEGAI_TEST_MARIADB_PORT'), FILTER_VALIDATE_INT, [
@@ -178,11 +314,15 @@ describe('migration:setup', function () {
         'port' => $port,
         'user' => 'assegai_test',
         'password' => $password,
-        'name' => $physical,
+        'database' => $physical,
+        ...($environment === 'production' ? ['name' => $drifted] : []),
       ]]]);
 
       try {
         chdir($workspace);
+        $admin->exec("CREATE DATABASE `$drifted`");
+        $admin->exec("CREATE TABLE `$drifted`.sentinel (id INT PRIMARY KEY)");
+        $admin->exec("INSERT INTO `$drifted`.sentinel (id) VALUES (42)");
         $run(new DatabaseSetup());
         $run(new MigrationSetup());
         $directories = $workspace . "/migrations/$type";
@@ -209,7 +349,6 @@ describe('migration:setup', function () {
         $logicalExists->execute([$logical]);
         expect($logicalExists->fetchColumn())->toEqual(0);
         $handle = new $class($logical, new ArrayInput([]), new NullOutput());
-        $admin->exec("CREATE DATABASE `$drifted`");
         $file = "$workspace/config/secure.php";
         $contents = file_get_contents($file);
         if ($contents === false) throw new RuntimeException('Missing fixture configuration.');
@@ -219,6 +358,10 @@ describe('migration:setup', function () {
         expect($logicalExists->fetchColumn())->toEqual(0);
         $logicalExists->execute([$drifted]);
         expect($logicalExists->fetchColumn())->toEqual(1);
+        expect(migrationSetupColumn($admin, "SELECT id FROM `$drifted`.sentinel"))->toEqual(42);
+        $tables = $admin->prepare('SELECT table_name FROM information_schema.tables WHERE table_schema = ? ORDER BY table_name');
+        $tables->execute([$drifted]);
+        expect($tables->fetchAll(PDO::FETCH_COLUMN))->toBe(['sentinel']);
       } finally {
         chdir($previousWorkingDirectory);
         $admin->exec("DROP DATABASE IF EXISTS `$physical`");
@@ -244,7 +387,8 @@ describe('migration:setup', function () {
     $physical = "tenant's database=$suffix";
     $drifted = "drifted_$suffix";
     $workspace = createMigrationSetupWorkspace(['pgsql' => [$logical => [
-      'host' => '127.0.0.1', 'port' => $port, 'user' => 'assegai_test', 'password' => $password, 'name' => $physical,
+      'host' => '127.0.0.1', 'port' => $port, 'user' => 'assegai_test', 'password' => $password,
+      'database' => $physical, 'name' => $drifted,
     ]]]);
     $previous = getcwd() ?: throw new RuntimeException('Missing test working directory.');
     $admin = new PDO("pgsql:host=127.0.0.1;port=$port;dbname=postgres", 'assegai_test', $password);
@@ -289,7 +433,7 @@ describe('migration:setup', function () {
       expect($exists->fetchColumn())->toEqual(1);
     } finally {
       chdir($previous);
-      foreach ([$physical, $drifted] as $name) {
+      foreach ([$physical, $logical, $drifted] as $name) {
         $admin->exec('DROP DATABASE IF EXISTS "' . $name . '" WITH (FORCE)');
       }
       deleteMigrationSetupWorkspace($workspace);

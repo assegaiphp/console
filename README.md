@@ -109,7 +109,7 @@ To rotate an existing key, run `assegai key:generate` and confirm, or explicitly
 
 Use a stable connection key, such as `lenga_db`, in your application and
 when running Console commands. When a host assigns a different database
-name, set `name` under that key in the environment's private database
+name, set `database` under that key in the environment's private database
 configuration:
 
 ```php
@@ -117,7 +117,7 @@ return [
   'databases' => [
     'mariadb' => [
       'lenga_db' => [
-        'name' => 'hosting_lenga_db',
+        'database' => 'hosting_lenga_db',
         // Set the host, user, password and port here.
       ],
     ],
@@ -128,9 +128,25 @@ return [
 Run `assegai migration:up lenga_db --mariadb` and keep the migration files
 under `migrations/mariadb/lenga_db/`. Console connects to
 `hosting_lenga_db`. Staging and production can use different physical names
-without changing application code or moving migration files. When `name`
-is omitted, Console uses the connection key as the database name. SQLite
+without changing application code or moving migration files. Console checks
+`database` first, then the `name` alias, then the connection key. SQLite
 continues to select its file through `path`.
+
+### Importing SQL and connecting to SQL Server
+
+`assegai database:load <connection> <file>` uses the configured database and
+passes the SQL file directly to the database client. MySQL and MariaDB imports
+use a temporary private client option file in place of your usual client
+option and login files. PostgreSQL uses a temporary private password file.
+SQL Server passes its password to the child client through `SQLCMDPASSWORD`.
+
+Console requires an encrypted SQL Server connection and verifies the server
+certificate by default for both PDO and `sqlcmd`. Configure a certificate
+trusted by your client. SQL Server schema import requires a configured password.
+An existing SQL Server with an unverified certificate
+requires an explicit `'trustServerCertificate' => true` in that connection's
+configuration. Use this option only for an intentionally trusted development
+server. It skips certificate verification while keeping encryption enabled.
 
 ### Development
 

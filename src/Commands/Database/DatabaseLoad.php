@@ -3,8 +3,7 @@
 namespace Assegai\Console\Commands\Database;
 
 use Assegai\Console\Core\Database\Enumerations\DatabaseType;
-use Assegai\Console\Core\Database\PostgreSqlConnectionString;
-use Assegai\Console\Core\Database\SQLiteDatabase;
+use Assegai\Console\Core\Database\SchemaImporter;
 use Assegai\Console\Exceptions\AssegaiConsoleException;
 use Assegai\Console\Util\Config\DBConfig;
 use Assegai\Console\Util\Enumerations\ParameterKey;
@@ -61,92 +60,18 @@ class DatabaseLoad extends Command
     }
 
     try {
-      if ($type === DatabaseType::SQLITE->value) {
-        $source = $config->dataSource();
-        $command = $this->buildSqliteLoadCommand(
-          SQLiteDatabase::normalizePath((string) ($source['path'] ?? DEFAULT_SQLITE_PATH)), $file,
-        );
-      } else {
-        ['host' => $host, 'port' => $port, 'username' => $user, 'password' => $password, 'database' => $name]
-          = $config->sqlConnection();
-        $command = match (DatabaseType::from($type)) {
-          DatabaseType::MYSQL => $this->buildMySqlLoadCommand('mysql', $host, $port, $user, $password, $name, $file),
-          DatabaseType::MARIADB => $this->buildMySqlLoadCommand(
-            is_installed('mariadb') ? 'mariadb' : 'mysql', $host, $port, $user, $password, $name, $file,
-          ),
-          DatabaseType::POSTGRESQL => $this->buildPostgreSqlLoadCommand($host, $port, $user, $password, $name, $file),
-          DatabaseType::MSSQL => $this->buildMsSqlLoadCommand($host, $port, $user, $password, $name, $file),
-          DatabaseType::SQLITE => throw new \LogicException('SQLite import is handled by the file-based client.'),
-        };
-      }
+      $status = (new SchemaImporter())->import(DatabaseType::from($type), $config, $file);
     } catch (\InvalidArgumentException|\RuntimeException $error) {
       $output->writeln($error->getMessage(), OutputInterface::OUTPUT_RAW);
       return Command::FAILURE;
     }
 
-    if (false === exec($command, $commandOutput, $exitCode) || $exitCode !== 0) {
+    if ($status !== 0) {
       $output->writeln('<error>Failed to load the schema.sql file</error>');
       return Command::FAILURE;
     }
 
     $output->writeln('<info>Schema.sql file loaded successfully</info>');
     return Command::SUCCESS;
-  }
-
-  protected function buildMySqlLoadCommand(
-    string $binary,
-    string $host,
-    int $port,
-    string $user,
-    string $password,
-    string $database,
-    string $file,
-  ): string {
-    return $binary . ' ' .
-      '-u ' . escapeshellarg($user) . ' ' .
-      '-h ' . escapeshellarg($host) . ' ' .
-      '-P ' . escapeshellarg((string) $port) . ' ' .
-      ($password === '' ? '--skip-password' : '--password=' . escapeshellarg($password)) . ' ' .
-      '--database=' . escapeshellarg($database) . ' ' .
-      '< ' . escapeshellarg($file);
-  }
-
-  protected function buildPostgreSqlLoadCommand(
-    string $host,
-    int $port,
-    string $user,
-    string $password,
-    string $database,
-    string $file,
-  ): string {
-    return 'PGPASSWORD=' . escapeshellarg($password) . ' ' .
-      'psql --no-psqlrc --no-password --set=ON_ERROR_STOP=1 ' .
-      '-U ' . escapeshellarg($user) . ' ' .
-      '-h ' . escapeshellarg($host) . ' ' .
-      '-p ' . escapeshellarg((string) $port) . ' ' .
-      '--dbname=' . escapeshellarg('dbname=' . PostgreSqlConnectionString::literal($database)) . ' ' .
-      '< ' . escapeshellarg($file);
-  }
-
-  protected function buildSqliteLoadCommand(string $path, string $file): string
-  {
-    return 'sqlite3 -bail ' . escapeshellarg($path) . ' < ' . escapeshellarg($file);
-  }
-
-  protected function buildMsSqlLoadCommand(
-    string $host,
-    int $port,
-    string $user,
-    string $password,
-    string $database,
-    string $file,
-  ): string {
-    return 'sqlcmd ' .
-      '-S ' . escapeshellarg($host . ',' . $port) . ' ' .
-      '-U ' . escapeshellarg($user) . ' ' .
-      '-P ' . escapeshellarg($password) . ' ' .
-      '-C -b ' .
-      '-d ' . escapeshellarg($database) . ' ' .
-      '-i ' . escapeshellarg($file);
   }
 }

@@ -2,9 +2,11 @@
 
 namespace Assegai\Console\Core\Packages;
 
+use Assegai\Common\Database\DatabaseName;
 use Assegai\Console\Util\Path;
 use Assegai\Console\Util\ComposerManifest;
 use Composer\Autoload\ClassLoader;
+use RuntimeException;
 
 class InstalledPackageExtensionLoader
 {
@@ -25,6 +27,11 @@ class InstalledPackageExtensionLoader
       $workspaceAutoload = Path::join($vendorPath, 'autoload.php');
 
       if (is_file($workspaceAutoload)) {
+        // The CLI owns database target selection for both built-in and discovered commands.
+        // Resolve this class before a workspace can prepend an older Common autoloader.
+        if (!class_exists(DatabaseName::class)) {
+          throw new RuntimeException('The Console installation is missing its database name resolver.');
+        }
         require_once $workspaceAutoload;
       }
     }

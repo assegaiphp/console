@@ -1,6 +1,7 @@
 <?php
 
 use Assegai\Console\ApplicationFactory;
+use Assegai\Console\Util\ProcessRunner;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 
@@ -110,6 +111,51 @@ describe('ApplicationFactory package command discovery', function () {
       $application = ApplicationFactory::create($workspace);
 
       expect($application->has('updates:scaffold'))->toBeFalse();
+    } finally {
+      removePackageDiscoveryWorkspace($workspace);
+    }
+  });
+
+  it('keeps the CLI database resolver when a workspace prepends an older Common', function () {
+    $workspace = createPackageDiscoveryWorkspace();
+    try {
+      $vendor = $workspace . '/vendor';
+      file_put_contents($vendor . '/old-common.php', <<<'PHP'
+<?php
+namespace Assegai\Common\Database;
+final class DatabaseName
+{
+  public static function resolve(string $key, array $config): string
+  {
+    return $config['name'] ?? $key;
+  }
+}
+PHP);
+      file_put_contents($vendor . '/autoload.php', "\n" . <<<'PHP'
+$loader = new \Composer\Autoload\ClassLoader();
+$loader->addClassMap([
+  'Assegai\Common\Database\DatabaseName' => __DIR__ . '/old-common.php',
+  'Assegai\Common\Database\WorkspaceDatabaseType' => __DIR__ . '/workspace-type.php',
+]);
+$loader->register(true);
+PHP, FILE_APPEND);
+      file_put_contents($vendor . '/workspace-type.php', '<?php namespace Assegai\\Common\\Database; final class WorkspaceDatabaseType {}');
+      $code = <<<'PHP'
+require $argv[1];
+$application = \Assegai\Console\ApplicationFactory::create(getcwd(), ['assegai', 'db:setup']);
+$command = $application->find('db:setup');
+echo json_encode([
+  $command->getName(),
+  \Assegai\Common\Database\DatabaseName::resolve('logical', ['database' => 'physical']),
+  class_exists(\Assegai\Common\Database\WorkspaceDatabaseType::class),
+], JSON_THROW_ON_ERROR);
+PHP;
+      $result = (new ProcessRunner())->run(
+        [PHP_BINARY, '-r', $code, dirname(__DIR__, 2) . '/vendor/autoload.php'],
+        $workspace,
+      );
+      expect($result->status)->toBe(0)
+        ->and(json_decode($result->stdout, true, flags: JSON_THROW_ON_ERROR))->toBe(['database:setup', 'physical', true]);
     } finally {
       removePackageDiscoveryWorkspace($workspace);
     }
