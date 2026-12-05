@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "928722cd728fd73e88269fc608297a09",
+    "content-hash": "f1ea072d50f8b923e1bfcf1aba603cfe",
     "packages": [
         {
             "name": "assegaiphp/attributes",
@@ -52,16 +52,16 @@
         },
         {
             "name": "assegaiphp/common",
-            "version": "0.11.1",
+            "version": "0.11.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/assegaiphp/common.git",
-                "reference": "aab8fef30717a72609020f04ca4f5f7b0250a2c4"
+                "reference": "85cd9bca263a9f23ff36216c88d94bd04a55e8fa"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/assegaiphp/common/zipball/aab8fef30717a72609020f04ca4f5f7b0250a2c4",
-                "reference": "aab8fef30717a72609020f04ca4f5f7b0250a2c4",
+                "url": "https://api.github.com/repos/assegaiphp/common/zipball/85cd9bca263a9f23ff36216c88d94bd04a55e8fa",
+                "reference": "85cd9bca263a9f23ff36216c88d94bd04a55e8fa",
                 "shasum": ""
             },
             "require": {
@@ -72,7 +72,7 @@
                 "symfony/console": "^8.0"
             },
             "require-dev": {
-                "pestphp/pest": "^5.3.7"
+                "pestphp/pest": "^4.4"
             },
             "type": "library",
             "autoload": {
@@ -93,9 +93,9 @@
             "description": "Shared HTTP, logging, path, exception, and queue primitives for AssegaiPHP packages.",
             "support": {
                 "issues": "https://github.com/assegaiphp/common/issues",
-                "source": "https://github.com/assegaiphp/common/tree/0.11.1"
+                "source": "https://github.com/assegaiphp/common/tree/0.11.3"
             },
-            "time": "2026-12-02T12:20:36+00:00"
+            "time": "2026-12-04T23:29:10+00:00"
         },
         {
             "name": "atatusoft-ltd/plural",
