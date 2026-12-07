@@ -181,10 +181,18 @@ describe('Serve', function () {
     }
   });
 
-  it('requires an explicit legacy router while keeping the public document root', function () {
+  it('selects a native PHP router independently of the public document root', function (
+    bool $hasPublicRouter,
+    bool $legacyRouter,
+    string $expectedRouter,
+  ) {
     $workspace = createServeWorkspace();
     try {
-      rename($workspace . '/public/index.php', $workspace . '/index.php');
+      copy($workspace . '/public/index.php', $workspace . '/index.php');
+      if (!$hasPublicRouter) {
+        unlink($workspace . '/public/index.php');
+      }
+
       $command = new class extends Serve {
         /** @var list<string> */
         public array $commands = [];
@@ -196,20 +204,51 @@ describe('Serve', function () {
         }
       };
       $tester = new CommandTester($command);
-      expect($tester->execute(['--root' => $workspace]))->toBe(Command::FAILURE)
-        ->and($tester->getDisplay())->toContain('assegai serve --legacy-router')
-        ->and($command->commands)->toBe([]);
+      $options = ['--root' => $workspace];
+      if ($legacyRouter) {
+        $options['--legacy-router'] = true;
+      }
 
-      expect($tester->execute(['--root' => $workspace, '--legacy-router' => true]))->toBe(Command::SUCCESS)
+      expect($tester->execute($options))->toBe(Command::SUCCESS)
         ->and($command->commands)->toHaveCount(1)
         ->and($command->commands[0])->toContain(
-          '-t ' . escapeshellarg($workspace . '/public') . ' ' . escapeshellarg($workspace . '/index.php'),
+          '-t ' . escapeshellarg($workspace . '/public') . ' ' . escapeshellarg($workspace . '/' . $expectedRouter),
           'ASSEGAI_WC_HOT_RELOAD=0',
         );
     } finally {
       deleteServeWorkspace($workspace);
     }
-  });
+  })->with([
+    'root router only' => [false, false, 'index.php'],
+    'public router takes precedence' => [true, false, 'public/index.php'],
+    'explicit root router override' => [true, true, 'index.php'],
+  ]);
+
+  it('rejects a malformed public router even when the root router is valid', function (?string $target) {
+    $workspace = createServeWorkspace();
+    try {
+      $publicRouter = $workspace . '/public/index.php';
+      rename($publicRouter, $workspace . '/index.php');
+      if ($target === null) {
+        mkdir($publicRouter);
+      } elseif (!symlink($workspace . '/' . $target, $publicRouter)) {
+        \PHPUnit\Framework\TestCase::markTestSkipped('This filesystem cannot create file symlinks.');
+      }
+
+      $command = new class extends Serve {
+        protected function runServeCommand(string $command, string $workingDirectory): int
+        {
+          throw new LogicException('An invalid router reached server startup.');
+        }
+      };
+      $tester = new CommandTester($command);
+
+      expect($tester->execute(['--root' => $workspace]))->toBe(Command::FAILURE)
+        ->and($tester->getDisplay())->toContain('public/index.php must be a regular file');
+    } finally {
+      deleteServeWorkspace($workspace);
+    }
+  })->with(['directory' => [null], 'symlink' => ['index.php'], 'dangling symlink' => ['missing.php']]);
 
   it('rejects a missing or aliased public root before any startup work', function (bool $symlink) {
     $workspace = createServeWorkspace();

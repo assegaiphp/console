@@ -129,17 +129,15 @@ class Serve extends Command
       return Command::FAILURE;
     }
 
-    $router = Path::join($legacyRouter ? $root : $documentRoot, 'index.php');
+    $publicRouter = Path::join($documentRoot, 'index.php');
+    $useRootRouter = $runtime === 'php' && ($legacyRouter || (!file_exists($publicRouter) && !is_link($publicRouter)));
+    $router = $useRootRouter ? Path::join($root, 'index.php') : $publicRouter;
     $entrypoint = $runtime === 'php' ? $router : $bootstrap;
     if (!is_file($entrypoint) || is_link($entrypoint)) {
       $relativeEntrypoint = $runtime === 'php'
-        ? ($legacyRouter ? 'index.php' : 'public/index.php')
+        ? ($useRootRouter ? 'index.php' : 'public/index.php')
         : 'bootstrap.php';
       $output->writeln('<error>The project server entrypoint ' . $relativeEntrypoint . ' must be a regular file.</error>');
-      if ($runtime === 'php' && !$legacyRouter && !file_exists($router) && !is_link($router)
-        && is_file(Path::join($root, 'index.php')) && !is_link(Path::join($root, 'index.php'))) {
-        $output->writeln('For an existing project with a root index.php, run assegai serve --legacy-router during migration.');
-      }
       return Command::FAILURE;
     }
 

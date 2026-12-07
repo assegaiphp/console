@@ -37,10 +37,12 @@ cannot be fetched through the site.
    outside the document root. Verify your application on staging before
    switching traffic.
 
-For local development, run `assegai serve` or `composer run start` from the
-project directory. While migrating an existing project,
-`assegai serve --legacy-router` selects the old root `index.php` with
-`public/` as the document root.
+For local development, run `assegai serve` from the project directory. The
+PHP development server serves files from `public/` and routes requests
+through `public/index.php`. If that file is absent, Console uses the
+project-root `index.php`. Use `assegai serve --legacy-router` to select
+the project-root router explicitly. For the `public/index.php` layout,
+you can also run `composer run start`.
 
 For OpenSwoole, use the default non-coroutine HTTP mode. If your app
 sets `development.server.openswoole.enableCoroutine` to `true`, remove
