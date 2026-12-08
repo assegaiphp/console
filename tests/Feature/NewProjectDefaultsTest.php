@@ -334,16 +334,16 @@ describe('New project defaults', function () {
   });
 
   it('routes requests through Core instead of serving assets in the front controller', function () {
-    $frontController = file_get_contents(__DIR__ . '/../../templates/public/index.php');
+    $frontController = file_get_contents(__DIR__ . '/../../templates/index.php');
 
     if ($frontController === false) {
-      throw new RuntimeException('The public front controller template could not be read.');
+      throw new RuntimeException('The front controller template could not be read.');
     }
 
     expect($frontController)->toContain(
       "PHP_SAPI === 'cli-server'",
-      'realpath($documentRoot) !== __DIR__',
-      "require dirname(__DIR__) . '/bootstrap.php';",
+      'realpath($documentRoot) !== $publicDirectory',
+      "require __DIR__ . '/bootstrap.php';",
     );
     expect(str_contains($frontController, 'return false;'))->toBeFalse()
       ->and(str_contains($frontController, 'readfile('))->toBeFalse();

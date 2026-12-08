@@ -183,7 +183,6 @@ describe('Serve', function () {
 
   it('selects a native PHP router independently of the public document root', function (
     bool $hasPublicRouter,
-    bool $legacyRouter,
     string $expectedRouter,
   ) {
     $workspace = createServeWorkspace();
@@ -204,12 +203,9 @@ describe('Serve', function () {
         }
       };
       $tester = new CommandTester($command);
-      $options = ['--root' => $workspace];
-      if ($legacyRouter) {
-        $options['--legacy-router'] = true;
-      }
+      expect($command->getDefinition()->hasOption('legacy-router'))->toBeFalse();
 
-      expect($tester->execute($options))->toBe(Command::SUCCESS)
+      expect($tester->execute(['--root' => $workspace]))->toBe(Command::SUCCESS)
         ->and($command->commands)->toHaveCount(1)
         ->and($command->commands[0])->toContain(
           '-t ' . escapeshellarg($workspace . '/public') . ' ' . escapeshellarg($workspace . '/' . $expectedRouter),
@@ -219,9 +215,8 @@ describe('Serve', function () {
       deleteServeWorkspace($workspace);
     }
   })->with([
-    'root router only' => [false, false, 'index.php'],
-    'public router takes precedence' => [true, false, 'public/index.php'],
-    'explicit root router override' => [true, true, 'index.php'],
+    'root router only' => [false, 'index.php'],
+    'public router takes precedence' => [true, 'public/index.php'],
   ]);
 
   it('rejects a malformed public router even when the root router is valid', function (?string $target) {
@@ -952,7 +947,7 @@ describe('Serve', function () {
     try {
       $prototype = dirname(__DIR__, 2) . '/templates';
       $hashes = [];
-      foreach (['assegai.json', 'composer.json', 'app.php', 'bootstrap.php', 'public/index.php',
+      foreach (['assegai.json', 'composer.json', 'app.php', 'bootstrap.php', 'index.php',
         'src/AppModule.php', 'src/AppController.php', 'src/AppService.php'] as $relative) {
         if (!is_dir(dirname($workspace . '/' . $relative))) mkdir(dirname($workspace . '/' . $relative), 0755, true);
         copy($prototype . '/' . $relative, $workspace . '/' . $relative);

@@ -47,7 +47,6 @@ class Serve extends Command
       ->addOption('build-timeout', null, InputOption::VALUE_REQUIRED, 'Optional compiler candidate limit from 1 to 600 seconds; otherwise use the engine default.')
       ->addOption('port', 'p', InputOption::VALUE_OPTIONAL, 'The port to serve the project on', null)
       ->addOption('host', 'H', InputOption::VALUE_OPTIONAL, 'The host to serve the project on', null)
-      ->addOption('legacy-router', null, InputOption::VALUE_NONE, 'Use the existing root index.php with public/ as the PHP document root.')
       ->addOption('runtime', null, InputOption::VALUE_OPTIONAL, 'The HTTP runtime to serve with (php, openswoole)', null)
       ->addOption('https', 's', InputOption::VALUE_NONE, 'Serve the project over HTTPS')
       ->addOption('root', 'r', InputOption::VALUE_OPTIONAL, 'The root directory to serve the project from', getcwd())
@@ -58,11 +57,6 @@ class Serve extends Command
   {
     $this->webComponentStateDirectory = null;
     $compiler = $input->getOption('compiler');
-    $legacyRouter = (bool) $input->getOption('legacy-router');
-    if ($legacyRouter && $compiler !== null) {
-      $output->writeln('<error>--legacy-router is available for the native PHP development server.</error>');
-      return Command::FAILURE;
-    }
     if ($compiler !== null && (!is_string($compiler) || !$input->getOption('dev') || $input->getOption('https'))) {
       $output->writeln('<error>--compiler requires --dev and an HTTP development session.</error>');
       return Command::FAILURE;
@@ -104,11 +98,6 @@ class Serve extends Command
       return Command::FAILURE;
     }
 
-    if ($legacyRouter && $runtime !== 'php') {
-      $output->writeln('<error>--legacy-router is available for the native PHP development server.</error>');
-      return Command::FAILURE;
-    }
-
     $runtimeValidationError = $this->validateRuntimeAvailability($runtime, $root);
 
     if ($runtimeValidationError !== null) {
@@ -130,7 +119,7 @@ class Serve extends Command
     }
 
     $publicRouter = Path::join($documentRoot, 'index.php');
-    $useRootRouter = $runtime === 'php' && ($legacyRouter || (!file_exists($publicRouter) && !is_link($publicRouter)));
+    $useRootRouter = $runtime === 'php' && !file_exists($publicRouter) && !is_link($publicRouter);
     $router = $useRootRouter ? Path::join($root, 'index.php') : $publicRouter;
     $entrypoint = $runtime === 'php' ? $router : $bootstrap;
     if (!is_file($entrypoint) || is_link($entrypoint)) {
