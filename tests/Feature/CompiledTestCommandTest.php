@@ -139,7 +139,7 @@ it('runs test and its alias before authored discovery and hands raw output to on
   if (!function_exists('pcntl_exec')) \PHPUnit\Framework\TestCase::markTestSkipped('POSIX foreground handoff; Windows remains unqualified.');
   $source = dirname(__DIR__, 2);
   $hashes = [];
-  foreach (['composer.json', 'assegai.json', 'app.php', 'bootstrap.php', 'public/index.php'] as $file) {
+  foreach (['composer.json', 'assegai.json', 'app.php', 'bootstrap.php', 'index.php'] as $file) {
     copy($source . '/templates/' . $file, $fixture->workspace . '/' . $file);
     $hashes[$file] = hash_file('sha256', $fixture->workspace . '/' . $file);
   }

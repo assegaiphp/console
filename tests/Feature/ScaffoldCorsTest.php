@@ -2,7 +2,7 @@
 
 describe('project scaffold CORS ownership', function () {
   it('leaves CORS and preflight handling to the application', function () {
-    $index = file_get_contents(__DIR__ . '/../../templates/public/index.php');
+    $index = file_get_contents(__DIR__ . '/../../templates/index.php');
     $htaccess = file_get_contents(__DIR__ . '/../../templates/public/.htaccess');
 
     if ($index === false || $htaccess === false) {

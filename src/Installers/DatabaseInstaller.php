@@ -3,6 +3,7 @@
 namespace Assegai\Console\Installers;
 
 use Assegai\Console\Core\Modules\ModuleDataSourceConfigurator;
+use Assegai\Console\Core\Packages\FirstPartyPackageCatalog;
 use Assegai\Console\Util\ComposerManifest;
 use Assegai\Console\Util\Path;
 use Assegai\Console\Util\Text;
@@ -318,7 +319,7 @@ class DatabaseInstaller extends AbstractInstaller
             $composerConfig = ComposerManifest::ensureRecommendedRequirement(
                 $composerConfig,
                 PACKAGE_NAME_ORM,
-                RECOMMENDED_ORM_VERSION_CONSTRAINT
+                FirstPartyPackageCatalog::projectConstraint(RECOMMENDED_ORM_VERSION_CONSTRAINT)
             );
 
             if (! ComposerManifest::save($this->projectPath, $composerConfig)) {

@@ -14,6 +14,21 @@ class FirstPartyPackageCatalog
     return BundledRelease::inventory()->recommendedConstraints();
   }
 
+  /** Use caret notation in project manifests while retaining the reviewed minor range. */
+  public static function projectConstraint(string $constraint): string
+  {
+    if (preg_match('/\A~((\d+)\.(\d+)\.\d+)\z/', $constraint, $version) !== 1) {
+      return $constraint;
+    }
+
+    [, $minimum, $major, $minor] = $version;
+    if ($major === '0') {
+      return $minor === '0' ? '^0.0 >=' . $minimum : '^' . $minimum;
+    }
+
+    return sprintf('^%s <%s.%d', $minimum, $major, $minor + 1);
+  }
+
   /**
    * @return array{packageName: string, constraint: string}|null
    */

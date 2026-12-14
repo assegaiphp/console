@@ -196,8 +196,8 @@ PHP,
 
       expect($status)->toBe(Command::SUCCESS)
           ->and($composer['require']['php'])->toBe('^' . MIN_PHP_VERSION)
-          ->and($composer['require'][PACKAGE_NAME_CORE])->toBe(RECOMMENDED_CORE_VERSION_CONSTRAINT)
-          ->and($composer['require'][PACKAGE_NAME_ORM])->toBe(RECOMMENDED_ORM_VERSION_CONSTRAINT)
+          ->and($composer['require'][PACKAGE_NAME_CORE])->toBe('^0.11.1')
+          ->and($composer['require'][PACKAGE_NAME_ORM])->toBe('^0.11.0')
           ->and($assegaiConfig['webComponents']['hotReload']['enabled'])->toBeTrue()
           ->and($command->composerCalls[0]['packages'])->toBe([PACKAGE_NAME_CORE, PACKAGE_NAME_ORM])
           ->and($command->frontendCalls[0]['packageManager'])->toBe('npm');
@@ -299,14 +299,13 @@ PHP,
 
       expect($status)->toBe(Command::SUCCESS)
         ->and($composer['require']['php'])->toBe('^' . MIN_PHP_VERSION)
-        ->and($composer['require'][PACKAGE_NAME_CORE])->toBe(RECOMMENDED_CORE_VERSION_CONSTRAINT)
-        ->and($composer['require'][PACKAGE_NAME_EVENTS])->toBe(RECOMMENDED_EVENTS_VERSION_CONSTRAINT)
-        ->and(RECOMMENDED_EVENTS_VERSION_CONSTRAINT)->toBe('~0.11.0')
-        ->and($composer['require']['assegaiphp/auth'])->toBe('~0.11.0')
+        ->and($composer['require'][PACKAGE_NAME_CORE])->toBe('^0.11.1')
+        ->and($composer['require'][PACKAGE_NAME_EVENTS])->toBe('^0.11.0')
+        ->and($composer['require']['assegaiphp/auth'])->toBe('^0.11.0')
         ->and($composer['require']['assegaiphp/rabbitmq'])->toBe('^1.0.0')
-        ->and($composer['require-dev'][PACKAGE_NAME_CLI])->toBe(RECOMMENDED_CLI_VERSION_CONSTRAINT)
+        ->and($composer['require-dev'][PACKAGE_NAME_CLI])->toBe('^0.11.1')
         ->and($composer['require-dev']['assegaiphp/beanstalkd'])->toBe('^1.1.2')
-        ->and($composer['require-dev']['assegaiphp/forms'])->toBe('~0.11.0')
+        ->and($composer['require-dev']['assegaiphp/forms'])->toBe('^0.11.0')
         ->and($command->composerCalls[0])->toEqualCanonicalizing([PACKAGE_NAME_CORE, PACKAGE_NAME_EVENTS, 'assegaiphp/auth', PACKAGE_NAME_CLI, 'assegaiphp/forms', 'assegaiphp/rabbitmq', 'assegaiphp/beanstalkd']);
     } finally {
       deleteUpdateWorkspace($workspace);
@@ -332,20 +331,21 @@ PHP,
       });
       expect($tester->execute(['--directory' => $workspace, '--to' => '0.11', '--yes' => true]))->toBe(0);
       $composer = json_decode(file_get_contents($workspace . '/composer.json') ?: '', true);
-      expect($composer['require'][PACKAGE_NAME_CORE])->toBe('~0.11.1');
-      expect($composer['require-dev'][PACKAGE_NAME_CLI])->toBe('~0.11.1');
-      expect($composer['require'][PACKAGE_NAME_ORM])->toBe('~0.11.0');
-      expect($composer['require'][PACKAGE_NAME_EVENTS])->toBe('~0.11.0');
-      expect($composer['require']['assegaiphp/common'])->toBe('~0.11.0');
+      expect($composer['require'][PACKAGE_NAME_CORE])->toBe('^0.11.1');
+      expect($composer['require-dev'][PACKAGE_NAME_CLI])->toBe('^0.11.1');
+      expect($composer['require'][PACKAGE_NAME_ORM])->toBe('^0.11.0');
+      expect($composer['require'][PACKAGE_NAME_EVENTS])->toBe('^0.11.0');
+      expect($composer['require']['assegaiphp/common'])->toBe('^0.11.0');
     } finally {
       deleteUpdateWorkspace($workspace);
     }
   });
 
-  it('does not require a cross-release approval for an already compatible package combination', function () {
+  it('converts equivalent tilde ranges without approval or changing the supported minor lines', function () {
     $requirements = [
       'php' => '^8.4', PACKAGE_NAME_CORE => '~0.11.1',
       PACKAGE_NAME_ORM => '~0.11.0', PACKAGE_NAME_EVENTS => '~0.11.0',
+      'assegaiphp/rabbitmq' => '~1.2.1',
     ];
     $workspace = createUpdateWorkspace(['composer' => ['name' => 'acme/current-app', 'require' => $requirements]]);
     try {
@@ -358,7 +358,11 @@ PHP,
       });
       expect($tester->execute(['--directory' => $workspace], ['interactive' => false]))->toBe(0);
       $composer = json_decode(file_get_contents($workspace . '/composer.json') ?: '', true);
-      expect(array_intersect_key($composer['require'], $requirements))->toBe($requirements);
+      expect(array_intersect_key($composer['require'], $requirements))->toBe([
+        'php' => '^8.4', PACKAGE_NAME_CORE => '^0.11.1',
+        PACKAGE_NAME_ORM => '^0.11.0', PACKAGE_NAME_EVENTS => '^0.11.0',
+        'assegaiphp/rabbitmq' => '^1.2.1 <1.3',
+      ]);
     } finally {
       deleteUpdateWorkspace($workspace);
     }
@@ -677,7 +681,7 @@ PHP,
         ->and(file_get_contents($workspace . '/composer.json'))->toBe($originalComposer)
         ->and(file_get_contents($workspace . '/assegai.json'))->toBe($originalAssegaiConfig)
         ->and($tester->getDisplay(true))->toContain('Framework update plan: 0.9.x → 0.11.x')
-        ->toContain('assegaiphp/console (require-dev): ^0.9.0 → ~0.11.1')
+        ->toContain('assegaiphp/console (require-dev): ^0.9.0 → ^0.11.1')
         ->toContain('config/auth.php will not be created or rewritten automatically')
         ->toContain('https://update.assegaiphp.com/?from=0.9.x&to=0.11.0')
         ->toContain('Dry run complete. No files or dependencies were changed.');
@@ -763,7 +767,7 @@ PHP,
       expect($status)->toBe(Command::FAILURE)
         ->and($command->composerWasRun)->toBeFalse()
         ->and(file_get_contents($workspace . '/composer.json'))->toBe($originalComposer)
-        ->and($tester->getDisplay(true))->toContain('assegaiphp/auth (require): ^0.9.0 → ~0.11.0')
+        ->and($tester->getDisplay(true))->toContain('assegaiphp/auth (require): ^0.9.0 → ^0.11.0')
         ->toContain('Cross-release updates and support removals require explicit approval');
     } finally {
       deleteUpdateWorkspace($workspace);
