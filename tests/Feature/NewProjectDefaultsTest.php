@@ -342,6 +342,7 @@ describe('New project defaults', function () {
 
     expect($frontController)->toContain(
       "PHP_SAPI === 'cli-server'",
+      "__DIR__ . DIRECTORY_SEPARATOR . 'public'",
       'realpath($documentRoot) !== $publicDirectory',
       "require __DIR__ . '/bootstrap.php';",
     );
