@@ -16,6 +16,12 @@ final readonly class ComposerObservation
    */
   private function __construct(public string $name, public string $sourceSha, public string $lockSha256, public array $versions, public array $require, public array $requireDev) {}
 
+  public static function loadFromFiles(string $manifestPath, string $lockPath): self
+  {
+    return static::fromFiles($manifestPath, $lockPath);
+  }
+
+  /** @deprecated Use loadFromFiles(). Scheduled for removal in 0.13.0. */
   public static function fromFiles(string $manifestPath, string $lockPath): self
   {
     $reader = new ReleaseInventoryValidator();
@@ -28,13 +34,13 @@ final readonly class ComposerObservation
       throw new RuntimeException('Website Composer files must identify the actual composer.json and composer.lock in one source checkout.');
     }
     $root = dirname($manifestPath);
-    $checkout = SourceCheckout::at($root);
+    $checkout = SourceCheckout::openAt($root);
     if (!$checkout->isClean()) {
       throw new RuntimeException('Website Composer publication evidence requires a clean source checkout.');
     }
-    $source = $checkout->head();
+    $source = $checkout->readHeadCommit();
     foreach (['composer.json' => $manifestHash, 'composer.lock' => $lockHash] as $filename => $hash) {
-      if ('sha256:' . hash('sha256', $checkout->fileAt($source, $filename)) !== $hash) {
+      if ('sha256:' . hash('sha256', $checkout->readFileAt($source, $filename)) !== $hash) {
         throw new RuntimeException('Observed Website Composer bytes differ from their recorded source commit.');
       }
     }
@@ -60,7 +66,7 @@ final readonly class ComposerObservation
         }
       }
     }
-    if ($checkout->head() !== $source || !$checkout->isClean()) {
+    if ($checkout->readHeadCommit() !== $source || !$checkout->isClean()) {
       throw new RuntimeException('Website source changed during Composer observation.');
     }
     return new self($manifest['name'], $source, $lockHash, $versions,

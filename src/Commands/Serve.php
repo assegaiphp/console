@@ -156,7 +156,7 @@ class Serve extends Command
         "",
       ], OutputInterface::VERBOSITY_VERBOSE);
 
-      $browser = BrowserCommand::forUri("$scheme://$uri");
+      $browser = BrowserCommand::buildForUri("$scheme://$uri");
       if ($browser === null || false === passthru(implode(' ', array_map(escapeshellarg(...), $browser)), $resultCode)) {
         $output->writeln('');
         $output->writeln("<error>Failed to open the browser</error>");
@@ -237,7 +237,7 @@ class Serve extends Command
       }
       $options = new CompiledDevelopmentOptions($root, $paths['state'], $paths['environment'], $paths['composer'],
         $paths['generation-parent'], $timeout === null ? null : (int) $timeout);
-      $command = (new ProjectCompiler($compiler))->developmentCommand(
+      $command = (new ProjectCompiler($compiler))->buildDevelopmentCommand(
         $options, $entrypoint, $runtime, $host, (int) $port,
         (bool) ($input->getOption('open') ?: $this->projectConfig?->get('development.server.openBrowser', false)),
       );
@@ -298,7 +298,7 @@ class Serve extends Command
     $command = [PHP_BINARY, $entrypoint, 'wc:watch', '--directory', $root];
     $environment = null;
     if (WebComponentConfig::isHotReloadEnabled($root)) {
-      $this->webComponentStateDirectory = WebComponentWatchContext::stateDirectory($root);
+      $this->webComponentStateDirectory = WebComponentWatchContext::resolveStateDirectory($root);
       $environment = [WebComponentWatchContext::STATE_ENV => $this->webComponentStateDirectory] + getenv();
     }
 

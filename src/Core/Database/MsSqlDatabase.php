@@ -211,7 +211,7 @@ class MsSqlDatabase extends PDO implements SQLDatabaseConnectionInterface
     }
 
     try {
-      return [...$dbConfig->sqlConnection(), 'trustServerCertificate' => $dbConfig->sqlServerTrustsCertificate()];
+      return [...$dbConfig->getSqlConnectionOptions(), 'trustServerCertificate' => $dbConfig->sqlServerTrustsCertificate()];
     } catch (\InvalidArgumentException|RuntimeException $error) {
       $output->writeln('<error>' . $error->getMessage() . '</error>');
       return null;

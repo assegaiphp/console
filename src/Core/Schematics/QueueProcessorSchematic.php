@@ -98,14 +98,14 @@ PHP;
     }
 
     if (!str_contains($jobReference, '\\')) {
-      $type = (new Text($jobReference))->pascalCase();
+      $type = (new Text($jobReference))->toPascalCase();
       $import = $this->resolveImplicitJobImport($type);
 
       return [$type, $import];
     }
 
     $segments = array_values(array_filter(explode('\\', $jobReference)));
-    $segments = array_map(static fn(string $segment): string => (new Text($segment))->pascalCase(), $segments);
+    $segments = array_map(static fn(string $segment): string => (new Text($segment))->toPascalCase(), $segments);
 
     $import = $isFullyQualified
       ? implode('\\', $segments)
@@ -143,7 +143,7 @@ PHP;
 
     if ($this->subdirectory !== '') {
       foreach (explode('/', $this->subdirectory) as $token) {
-        $directory = Path::join($directory, (new Text($token))->pascalCase());
+        $directory = Path::join($directory, (new Text($token))->toPascalCase());
       }
     }
 

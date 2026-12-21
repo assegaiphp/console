@@ -12,9 +12,9 @@ final class DependencySupportTest extends TestCase
 {
   public function testReviewedContractAndExecutedSampleHaveDistinctIdentitiesAndScope(): void
   {
-    self::assertSame([], DependencySupport::issues('^0.10.1 || ~0.11.0', '~0.11.0', self::support()));
-    self::assertNotSame([], DependencySupport::issues('^0.10.1 || ~0.11.0', null, self::support()));
-    self::assertNotSame([], DependencySupport::issues('^0.10.1 || ~0.11.0', '~0.11.0', null));
+    self::assertSame([], DependencySupport::findIssues('^0.10.1 || ~0.11.0', '~0.11.0', self::support()));
+    self::assertNotSame([], DependencySupport::findIssues('^0.10.1 || ~0.11.0', null, self::support()));
+    self::assertNotSame([], DependencySupport::findIssues('^0.10.1 || ~0.11.0', '~0.11.0', null));
   }
 
   #[DataProvider('invalidEvidence')]
@@ -24,7 +24,7 @@ final class DependencySupportTest extends TestCase
     $target = &$support;
     foreach (explode('.', $path) as $key) { $target = &$target[$key]; }
     $target = $value;
-    self::assertNotSame([], DependencySupport::issues('^0.10.1 || ~0.11.0', '~0.11.0',
+    self::assertNotSame([], DependencySupport::findIssues('^0.10.1 || ~0.11.0', '~0.11.0',
       json_decode(json_encode($support, JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR)));
   }
 

@@ -9,12 +9,28 @@ class FirstPartyPackageCatalog
   private const PACKAGE_VENDOR = 'assegaiphp';
 
   /** @return array<string, string> Reviewed public-module recommendations for the coordinated release. */
+  public static function getRecommendedConstraints(): array
+  {
+    return static::recommendedConstraints();
+  }
+
+  /** @return array<string, string> Reviewed public-module recommendations for the coordinated release.
+   * @deprecated Use getRecommendedConstraints(). Scheduled for removal in 0.13.0.
+   */
   public static function recommendedConstraints(): array
   {
-    return BundledRelease::inventory()->recommendedConstraints();
+    return BundledRelease::getInventory()->getRecommendedConstraints();
   }
 
   /** Use caret notation in project manifests while retaining the reviewed minor range. */
+  public static function formatProjectConstraint(string $constraint): string
+  {
+    return static::projectConstraint($constraint);
+  }
+
+  /** Use caret notation in project manifests while retaining the reviewed minor range.
+   * @deprecated Use formatProjectConstraint(). Scheduled for removal in 0.13.0.
+   */
   public static function projectConstraint(string $constraint): string
   {
     if (preg_match('/\A~((\d+)\.(\d+)\.\d+)\z/', $constraint, $version) !== 1) {
@@ -36,7 +52,7 @@ class FirstPartyPackageCatalog
   {
     $packageName = self::normalizePackageName($requestedPackage);
 
-    $constraints = self::recommendedConstraints();
+    $constraints = self::getRecommendedConstraints();
     if ($packageName === null || !isset($constraints[$packageName])) {
       return null;
     }

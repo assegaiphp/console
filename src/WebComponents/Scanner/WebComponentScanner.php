@@ -86,6 +86,6 @@ final class WebComponentScanner
     $basename = basename($filename, '.wc.ts');
     $basename = preg_replace('/Component$/', '', $basename) ?: $basename;
 
-    return WebComponentConfig::getPrefix($projectRoot) . '-' . (new Text($basename))->kebabCase();
+    return WebComponentConfig::getPrefix($projectRoot) . '-' . (new Text($basename))->toKebabCase();
   }
 }

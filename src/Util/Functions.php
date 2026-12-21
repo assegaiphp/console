@@ -812,15 +812,15 @@ if (!function_exists('build_datasource_config')) {
         $password = get_datasource_option($input, 'password');
 
         if (! is_scalar($host) || (string) $host === '') {
-            $host = $prompts->text('Host', $defaultHost);
+            $host = $prompts->promptForText('Host', $defaultHost);
         }
 
         if (! is_scalar($port) || (string) $port === '') {
-            $port = $prompts->text('Port', (string) $defaultPort);
+            $port = $prompts->promptForText('Port', (string) $defaultPort);
         }
 
         if (! is_scalar($user) || (string) $user === '') {
-            $user = $prompts->text('User', $defaultUser);
+            $user = $prompts->promptForText('User', $defaultUser);
         }
 
         if (! is_scalar($password) && $password !== null) {
@@ -828,7 +828,7 @@ if (!function_exists('build_datasource_config')) {
         }
 
         if ($password === null || $password === false) {
-            $password = $prompts->password('Password');
+            $password = $prompts->promptForPassword('Password');
         }
 
         return [

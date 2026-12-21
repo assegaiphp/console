@@ -74,8 +74,8 @@ final class WebComponentGroupResolver
       $outputPath = self::resolvePath($workspace, $output);
       $groupCache = Path::join($cache, 'groups', $name);
       $group = new WebComponentGroup($workspace, $name, $paths, Path::normalize($output), $groupCache);
-      foreach ([$outputPath, substr($outputPath, 0, -3) . '.css', $group->entryFilename(),
-        $group->manifestFilename(), $group->metafileFilename()] as $artifact) {
+      foreach ([$outputPath, substr($outputPath, 0, -3) . '.css', $group->getEntryFilename(),
+        $group->getManifestFilename(), $group->getMetafileFilename()] as $artifact) {
         $path = self::resolvePath($workspace, ltrim(substr((string) $artifact, strlen($workspace)), '/'));
         foreach ($artifacts as $existing) {
           if (self::overlaps($path, $existing)) {

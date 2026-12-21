@@ -34,7 +34,7 @@ trait SchematicModuleManagementTrait
    */
   private function getLocalModuleFilename(): false|string
   {
-    return $this->getSourceLayout()->nearestModule(
+    return $this->getSourceLayout()->findNearestModule(
       dirname($this->getFilePath()),
       $this->getClassName(),
     ) ?? false;

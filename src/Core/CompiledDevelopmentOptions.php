@@ -39,7 +39,7 @@ final readonly class CompiledDevelopmentOptions
         }
       }
     }
-    $vendor = ComposerManifest::vendorDirectory($workspace);
+    $vendor = ComposerManifest::resolveVendorDirectory($workspace);
     foreach ([$state, $secrets, $generationParent] as $path) {
       if (CompilerRuntimeInputs::overlaps($path, $vendor)) {
         throw new RuntimeException('Compiled development storage cannot overlap installed dependencies.');
@@ -51,6 +51,14 @@ final readonly class CompiledDevelopmentOptions
   }
 
   /** @return non-empty-list<string> */
+  public function buildArguments(): array
+  {
+    return $this->arguments();
+  }
+
+  /** @return non-empty-list<string>
+   * @deprecated Use buildArguments(). Scheduled for removal in 0.13.0.
+   */
   public function arguments(): array
   {
     $arguments = ['--state=' . $this->state, '--environment=' . $this->environment,

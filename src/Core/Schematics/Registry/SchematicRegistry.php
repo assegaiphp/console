@@ -79,6 +79,15 @@ class SchematicRegistry
   /**
    * @return SchematicDefinition[]
    */
+  public function listDefinitions(): array
+  {
+    return $this->all();
+  }
+
+  /**
+   * @return SchematicDefinition[]
+   * @deprecated Use listDefinitions(). Scheduled for removal in 0.13.0.
+   */
   public function all(): array
   {
     ksort($this->definitions);

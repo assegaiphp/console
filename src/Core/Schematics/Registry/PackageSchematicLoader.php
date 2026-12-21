@@ -12,11 +12,11 @@ class PackageSchematicLoader
    */
   public static function load(string $workspace): array
   {
-    if (! SchematicWorkspaceConfig::discoverPackages($workspace)) {
+    if (! SchematicWorkspaceConfig::shouldDiscoverPackages($workspace)) {
       return [];
     }
 
-    $vendorPath = ComposerManifest::vendorDirectory($workspace);
+    $vendorPath = ComposerManifest::resolveVendorDirectory($workspace);
 
     if (! is_dir($vendorPath)) {
       return [];

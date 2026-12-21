@@ -17,13 +17,13 @@ final class SchemaImporter
     $runner = new ProcessRunner();
     $directory = getcwd() ?: throw new RuntimeException('Cannot determine the workspace directory.');
     if ($type === DatabaseType::SQLITE) {
-      $path = SQLiteDatabase::normalizePath((string) ($config->dataSource()['path'] ?? DEFAULT_SQLITE_PATH));
+      $path = SQLiteDatabase::normalizePath((string) ($config->getDataSource()['path'] ?? DEFAULT_SQLITE_PATH));
       return $runner->run(['sqlite3', '-bail', $path], $directory, timeoutSeconds: null,
         inputFile: $file, discardOutput: true)->status;
     }
 
     ['host' => $host, 'port' => $port, 'username' => $user, 'password' => $password, 'database' => $database]
-      = $config->sqlConnection();
+      = $config->getSqlConnectionOptions();
     if (str_contains($password, "\0")) {
       throw new RuntimeException('Database import passwords cannot contain null bytes.');
     }
@@ -61,7 +61,7 @@ final class SchemaImporter
           $environment['PGPASSFILE'] = $credentialsFile;
           $argv = ['psql', '--no-psqlrc', '--no-password', '--set=ON_ERROR_STOP=1',
             "--username=$user", "--host=$host", "--port=$port",
-            '--dbname=dbname=' . PostgreSqlConnectionString::literal($database)];
+            '--dbname=dbname=' . PostgreSqlConnectionString::quoteLiteral($database)];
           break;
 
         case DatabaseType::MSSQL:

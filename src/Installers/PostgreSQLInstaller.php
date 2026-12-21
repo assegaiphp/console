@@ -17,18 +17,18 @@ class PostgreSQLInstaller extends AbstractInstaller
     $this->output->writeln("Let's configure a PostgreSQL connection!");
 
     $defaultDatabaseName = $this->getSuggestedDatabaseName();
-    $dbName = $this->prompts->text('Database name', $defaultDatabaseName);
+    $dbName = $this->prompts->promptForText('Database name', $defaultDatabaseName);
 
     $defaultHost = DEFAULT_POSTGRES_HOST;
-    $dbHost = $this->prompts->text('Host', $defaultHost);
+    $dbHost = $this->prompts->promptForText('Host', $defaultHost);
 
     $defaultUser = DEFAULT_POSTGRES_USER;
-    $dbUser = $this->prompts->text('User', $defaultUser);
+    $dbUser = $this->prompts->promptForText('User', $defaultUser);
 
-    $dbPassword = $this->prompts->password('Password');
+    $dbPassword = $this->prompts->promptForPassword('Password');
 
     $defaultPort = DEFAULT_POSTGRES_PORT;
-    $dbPort = $this->prompts->text('Port', (string) $defaultPort);
+    $dbPort = $this->prompts->promptForText('Port', (string) $defaultPort);
 
     $newDatabaseConfig = [
       'databases' => [

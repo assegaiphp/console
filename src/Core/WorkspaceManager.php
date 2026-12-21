@@ -60,7 +60,7 @@ class WorkspaceManager
     $this->renderProjectIntro($workingDirectory ?: '');
 
     if (! $projectName ) {
-      $projectName = $this->prompts->text(
+      $projectName = $this->prompts->promptForText(
         'Project name',
         $defaultProjectName,
         'Used for the folder name. Kebab-case works well.',
@@ -72,7 +72,7 @@ class WorkspaceManager
     $projectName = trim($projectName);
 
     $projectNameText = new Text($projectName);
-    $projectDirectory = Path::join($workingDirectory ?: '', $projectNameText->kebabCase());
+    $projectDirectory = Path::join($workingDirectory ?: '', $projectNameText->toKebabCase());
     $this->projectPath = $projectDirectory;
 
     if ( file_exists($projectDirectory) ) {
@@ -94,14 +94,14 @@ class WorkspaceManager
       return Command::FAILURE;
     }
 
-    $description = $this->prompts->text(
+    $description = $this->prompts->promptForText(
       'Description',
       '',
       'Optional. This is written to composer.json and assegai.json.',
       'A modular PHP API built with AssegaiPHP'
     );
     $defaultVersion = DEFAULT_PROJECT_VERSION;
-    $version = $this->prompts->text(
+    $version = $this->prompts->promptForText(
       'Version',
       $defaultVersion,
       'Use semantic versioning.',
@@ -126,7 +126,7 @@ class WorkspaceManager
 
     $projectNameText = new Text($projectName);
     $defaultPackageName = $this->buildDefaultPackageName($projectNameText);
-    $packageName = strtolower(trim($this->prompts->text(
+    $packageName = strtolower(trim($this->prompts->promptForText(
       'Package name',
       $defaultPackageName,
       'Use Composer format: vendor/package-name',
@@ -135,7 +135,7 @@ class WorkspaceManager
       fn(string $value): ?string => $this->validatePackageName($value)
     )));
     $defaultNamespace = $this->buildDefaultNamespace($packageName);
-    $namespace = trim($this->prompts->text(
+    $namespace = trim($this->prompts->promptForText(
       'Namespace',
       $defaultNamespace,
       'Use a PSR-4 namespace, for example Acme\\BlogApi\\',
@@ -199,7 +199,7 @@ class WorkspaceManager
     }
 
     try {
-      ApplicationSecretKey::forWorkspace($projectDirectory)->generate();
+      ApplicationSecretKey::createForWorkspace($projectDirectory)->generate();
     } catch (Throwable) {
       $this->output->writeln([
         '<error>Failed to generate the application secret key.</error>',
@@ -279,7 +279,7 @@ class WorkspaceManager
 
   protected function buildDefaultPackageName(Text $projectName): string
   {
-    return 'assegaiphp/' . $projectName->kebabCase();
+    return 'assegaiphp/' . $projectName->toKebabCase();
   }
 
   protected function materializeTemplateFiles(string $projectDirectory): int
@@ -304,7 +304,7 @@ class WorkspaceManager
   {
     [$vendor, $package] = explode('/', $packageName, 2);
 
-    return (new Text($vendor))->pascalCase() . '\\' . (new Text($package))->pascalCase() . '\\';
+    return (new Text($vendor))->toPascalCase() . '\\' . (new Text($package))->toPascalCase() . '\\';
   }
 
   protected function validateVersion(string $version): ?string

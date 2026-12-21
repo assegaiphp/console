@@ -99,7 +99,7 @@ describe('SQLite migration script execution', function () {
 
       $migrator = new SQLiteDatabaseMigrator('blog_api', new MockInput(), new MockOutput());
 
-      expect($migrator->up())->toBe(1);
+      expect($migrator->applyMigrations())->toBe(1);
 
       $connection = new PDO('sqlite:' . $workspace . '/.data/blog_api.sq3');
       $userCountStatement = $connection->query('SELECT COUNT(*) FROM users');
@@ -117,7 +117,7 @@ describe('SQLite migration script execution', function () {
       $indexStatement->closeCursor();
       $connection = null;
 
-      expect($migrator->down())->toBe(1);
+      expect($migrator->rollbackMigrations())->toBe(1);
 
       $connection = new PDO('sqlite:' . $workspace . '/.data/blog_api.sq3');
       $tableStatement = $connection
@@ -172,7 +172,7 @@ SQL);
       $exception = null;
 
       try {
-        $migrator->up();
+        $migrator->applyMigrations();
       } catch (PDOException $caughtException) {
         $exception = $caughtException;
       }
@@ -205,7 +205,7 @@ CREATE TABLE users (
 INSERT INTO users (email) VALUES ('user@example.com');
 SQL);
 
-      expect($migrator->up())->toBe(1);
+      expect($migrator->applyMigrations())->toBe(1);
     } finally {
       chdir($previousWorkingDirectory);
       deleteSQLiteScriptMigrationWorkspace($workspace);
@@ -250,7 +250,7 @@ SQL);
 
       $migrator = new SQLiteDatabaseMigrator('blog_api', new MockInput(), new MockOutput());
 
-      expect($migrator->up())->toBe(1);
+      expect($migrator->applyMigrations())->toBe(1);
 
       $connection = new PDO('sqlite:' . $workspace . '/.data/blog_api.sq3');
       $migrationStatement = $connection
@@ -268,7 +268,7 @@ SQL);
       $userCountStatement->closeCursor();
       $connection = null;
 
-      expect($migrator->down())->toBe(1);
+      expect($migrator->rollbackMigrations())->toBe(1);
 
       $connection = new PDO('sqlite:' . $workspace . '/.data/blog_api.sq3');
       $migrationStatement = $connection
@@ -319,7 +319,7 @@ SQL);
 
       $migrator = new SQLiteDatabaseMigrator('blog_api', new MockInput(), new MockOutput());
 
-      expect($migrator->up())->toBe(1);
+      expect($migrator->applyMigrations())->toBe(1);
 
       $connection = new PDO('sqlite:' . $workspace . '/.data/blog_api.sq3');
       $migrationStatement = $connection
@@ -338,7 +338,7 @@ SQL);
       $tableStatement->closeCursor();
       $connection = null;
 
-      expect($migrator->down())->toBe(1);
+      expect($migrator->rollbackMigrations())->toBe(1);
 
       $connection = new PDO('sqlite:' . $workspace . '/.data/blog_api.sq3');
       $migrationStatement = $connection

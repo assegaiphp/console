@@ -4,6 +4,7 @@ namespace Assegai\Console\Commands\Migration;
 
 use Assegai\Console\Core\Database\Enumerations\DatabaseType;
 use Assegai\Console\Core\Database\Traits\DatabaseNameValidatorTrait;
+use Assegai\Console\Core\Migrations\Interfaces\MigrationRunnerInterface;
 use Assegai\Console\Core\Migrations\Interfaces\MigratorInterface;
 use Assegai\Console\Core\Migrations\MariaDbDatabaseMigrator;
 use Assegai\Console\Core\Migrations\MsSqlDatabaseMigrator;
@@ -124,7 +125,9 @@ class MigrationDown extends Command
       $numberOfRollbacks = null;
     }
 
-    $numberOfSuccessfulRollbacks = $migrator->down($numberOfRollbacks ?? null);
+    $numberOfSuccessfulRollbacks = $migrator instanceof MigrationRunnerInterface
+      ? $migrator->rollbackMigrations($numberOfRollbacks)
+      : $migrator->down($numberOfRollbacks);
 
     if (false === $numberOfSuccessfulRollbacks) {
       $output->writeln("<error>Failed to roll back the migrations</error>\n");

@@ -57,7 +57,7 @@ class MigrationSetup extends Command
     $migrationsDirectory = Path::join($root, 'migrations');
     $databaseName = (string) (
       $input->getArgument(ParameterKey::DB_NAME->value) ??
-      $prompts->text('Enter the database name')
+      $prompts->promptForText('Enter the database name')
     );
     $databaseType = get_datasource_type($input, $output);
 

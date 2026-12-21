@@ -19,6 +19,15 @@ class SchematicArgumentDefinition
   /**
    * @param array<string, mixed> $data
    */
+  public static function createFromArray(array $data): self
+  {
+    return static::fromArray($data);
+  }
+
+  /**
+   * @param array<string, mixed> $data
+   * @deprecated Use createFromArray(). Scheduled for removal in 0.13.0.
+   */
   public static function fromArray(array $data): self
   {
     return new self(

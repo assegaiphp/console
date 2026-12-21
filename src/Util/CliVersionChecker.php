@@ -35,6 +35,12 @@ final class CliVersionChecker
       : Closure::fromCallable($clock);
   }
 
+  public static function createForRunningCli(): self
+  {
+    return static::forRunningCli();
+  }
+
+  /** @deprecated Use createForRunningCli(). Scheduled for removal in 0.13.0. */
   public static function forRunningCli(): self
   {
     return new self(Inspector::getRunningCLIVersion());

@@ -13,6 +13,12 @@ final readonly class SourceCheckout
   /** @param array<string, string> $environment */
   private function __construct(public string $root, private ProcessRunner $runner, private array $environment) {}
 
+  public static function openAt(string $directory): self
+  {
+    return static::at($directory);
+  }
+
+  /** @deprecated Use openAt(). Scheduled for removal in 0.13.0. */
   public static function at(string $directory): self
   {
     $root = realpath($directory);
@@ -40,11 +46,25 @@ final readonly class SourceCheckout
   }
 
   /** @phpstan-impure */
+  public function readHeadCommit(): string
+  {
+    return $this->head();
+  }
+
+  /** @phpstan-impure
+   * @deprecated Use readHeadCommit(). Scheduled for removal in 0.13.0.
+   */
   public function head(): string { return trim($this->git(['rev-parse', 'HEAD'])); }
 
   /** @phpstan-impure */
   public function isClean(): bool { return trim($this->git(['status', '--porcelain', '--untracked-files=normal'])) === ''; }
 
+  public function readFileAt(string $ref, string $relativePath): string
+  {
+    return $this->fileAt($ref, $relativePath);
+  }
+
+  /** @deprecated Use readFileAt(). Scheduled for removal in 0.13.0. */
   public function fileAt(string $ref, string $relativePath): string
   {
     if (preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/', $ref) !== 1 || $relativePath === ''
@@ -68,7 +88,7 @@ final readonly class SourceCheckout
       }
       $contents = @file_get_contents($path, length: 1048577);
       $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($path, strlen($prefix)));
-      if ($contents === false || strlen($contents) > 1048576 || $contents !== $this->fileAt($ref, $relative)) {
+      if ($contents === false || strlen($contents) > 1048576 || $contents !== $this->readFileAt($ref, $relative)) {
         throw new RuntimeException('An input differs from its explicitly pinned source commit.');
       }
     }

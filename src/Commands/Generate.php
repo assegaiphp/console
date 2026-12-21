@@ -372,7 +372,7 @@ class Generate extends Command
       'Available schematics:',
     ];
 
-    foreach ($registry->all() as $definition) {
+    foreach ($registry->listDefinitions() as $definition) {
       $aliases = $definition->aliases === [] ? '-' : implode(', ', $definition->aliases);
       $lines[] = sprintf(
         '  <info>%-18s</info> <comment>%-12s</comment> %s',

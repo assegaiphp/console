@@ -129,7 +129,7 @@ class MigrationUp extends Command
       $numberOfRuns = null;
     }
 
-    $numberOfSuccessfulMigrations = $migrator->up($numberOfRuns ?? null);
+    $numberOfSuccessfulMigrations = $migrator->applyMigrations($numberOfRuns ?? null);
 
     if (false === $numberOfSuccessfulMigrations) {
       $output->writeln("<error>Failed to run the migrations</error>\n");

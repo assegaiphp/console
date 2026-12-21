@@ -52,7 +52,7 @@ class ApiClient extends Command
         if (!is_string($compiler)) {
           throw new RuntimeException('--compiler must identify an absolute compiler script.');
         }
-        $clientSource = (new ProjectCompiler($compiler))->selectedApiExport($workspace, ApiFormat::TypeScript)->contents;
+        $clientSource = (new ProjectCompiler($compiler))->readSelectedApiExport($workspace, ApiFormat::TypeScript)->contents;
       } else {
         $bridge = new WorkspaceApiBridge($workspace);
         $document = $bridge->generateOpenApiDocument();

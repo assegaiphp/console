@@ -136,7 +136,7 @@ TABLE
       $createdAt = "$createdYear/$createdMonth/$createdDay $createdHour:$createdMinute:$createdSecond";
       $executed = $this->wasRun($migration, $ranMigrations ?: []) ? '<info>✓</info>' : '<fg=red>✕</>';
       $migrationDescription = new Text($name);
-      $formattedDescription = sprintf('%-44s', $migrationDescription->titleCase());
+      $formattedDescription = sprintf('%-44s', $migrationDescription->toTitleCase());
       $output->writeln(<<<TABLE
  │ $executed │ <info>$createdAt</info>    │ <info>$formattedDescription</info> │
 TABLE

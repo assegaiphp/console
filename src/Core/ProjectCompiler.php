@@ -49,6 +49,14 @@ final class ProjectCompiler
   }
 
   /** @return non-empty-list<string> */
+  public function buildDevelopmentCommand(CompiledDevelopmentOptions $options, string $consoleEntrypoint, ServerRuntime $runtime, string $host, int $port, bool $open = false): array
+  {
+    return $this->developmentCommand($options, $consoleEntrypoint, $runtime, $host, $port, $open);
+  }
+
+  /** @return non-empty-list<string>
+   * @deprecated Use buildDevelopmentCommand(). Scheduled for removal in 0.13.0.
+   */
   public function developmentCommand(CompiledDevelopmentOptions $options, string $consoleEntrypoint, ServerRuntime $runtime, string $host, int $port, bool $open = false): array
   {
     $workspace = $options->workspace;
@@ -66,7 +74,7 @@ final class ProjectCompiler
     $command = [
       PHP_BINARY, $this->filename, 'dev', '--framework=assegai', '--working-directory=' . $workspace,
       '--console-entrypoint=' . $consoleEntrypoint, '--php=' . PHP_BINARY, '--runtime=' . $runtime->value,
-      '--host=' . $host, '--port=' . $port, ...$options->arguments(),
+      '--host=' . $host, '--port=' . $port, ...$options->buildArguments(),
     ];
     if ($open) {
       $command[] = '--open';
@@ -75,6 +83,14 @@ final class ProjectCompiler
   }
 
   /** @return non-empty-list<string> */
+  public function buildTestCommand(CompiledTestOptions $options, string $consoleEntrypoint): array
+  {
+    return $this->testCommand($options, $consoleEntrypoint);
+  }
+
+  /** @return non-empty-list<string>
+   * @deprecated Use buildTestCommand(). Scheduled for removal in 0.13.0.
+   */
   public function testCommand(CompiledTestOptions $options, string $consoleEntrypoint): array
   {
     $capabilities = $this->execute(['test', '--capabilities', '--format=json'], $options->paths->workspace, timeoutSeconds: 5);
@@ -89,9 +105,15 @@ final class ProjectCompiler
       throw new RuntimeException('Compiled tests require supported foreground process ownership on this platform.');
     }
     return [PHP_BINARY, $this->filename, 'test', '--framework=assegai', '--assegai-console=' . $consoleEntrypoint,
-      '--php=' . PHP_BINARY, '--working-directory=' . $options->paths->workspace, '--format=console', ...$options->arguments()];
+      '--php=' . PHP_BINARY, '--working-directory=' . $options->paths->workspace, '--format=console', ...$options->buildArguments()];
   }
 
+  public function readSelectedApiExport(string $workspace, ApiFormat $format): SelectedApiExport
+  {
+    return $this->selectedApiExport($workspace, $format);
+  }
+
+  /** @deprecated Use readSelectedApiExport(). Scheduled for removal in 0.13.0. */
   public function selectedApiExport(string $workspace, ApiFormat $format): SelectedApiExport
   {
     $entrypoint = realpath(__DIR__ . '/../../bin/assegai');
@@ -106,7 +128,7 @@ final class ProjectCompiler
     if (!$result->successful) {
       throw new RuntimeException('The compiler could not read the selected API export. ' . trim(substr($result->stderr, 0, 4096)));
     }
-    return SelectedApiExport::fromJson($result->stdout, $format);
+    return SelectedApiExport::parseJson($result->stdout, $format);
   }
 
   public function verifyFinalBuild(string $workspace): void

@@ -8,6 +8,12 @@ use RuntimeException;
 /** Explicit application identity is data; discovery never executes app.php. */
 final class ApplicationMetadata
 {
+  public static function getRootModule(string $workspace): ?string
+  {
+    return static::rootModule($workspace);
+  }
+
+  /** @deprecated Use getRootModule(). Scheduled for removal in 0.13.0. */
   public static function rootModule(string $workspace): ?string
   {
     $manifest = ComposerManifest::load($workspace);

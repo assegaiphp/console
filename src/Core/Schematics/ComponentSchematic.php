@@ -23,8 +23,8 @@ class ComponentSchematic extends AbstractClassSchematic
   {
     $name = new Text($this->name);
     $selector = WebComponentConfig::makeSelector($this->path, $this->name);
-    $templateUrl = './' . $name->pascalCase() . 'Component.twig';
-    $styleUrl = './' . $name->pascalCase() . 'Component.css';
+    $templateUrl = './' . $name->toPascalCase() . 'Component.twig';
+    $styleUrl = './' . $name->toPascalCase() . 'Component.css';
     $this->suffix = 'component';
     $this->namespaceSuffix = $this->getResolvedNamespaceSuffix();
     $this->imports = [
@@ -61,8 +61,8 @@ COMPONENT
   {
     $name = new Text($this->name);
     $componentDir = dirname($this->getFilePath());
-    $templateFilename = Path::join($componentDir, $name->pascalCase() . 'Component.twig');
-    $stylesheetFilename = Path::join($componentDir, $name->pascalCase() . 'Component.css');
+    $templateFilename = Path::join($componentDir, $name->toPascalCase() . 'Component.twig');
+    $stylesheetFilename = Path::join($componentDir, $name->toPascalCase() . 'Component.css');
     $selector = WebComponentConfig::makeSelector($this->path, $this->name);
 
     if (! file_exists($templateFilename) ) {
@@ -71,7 +71,7 @@ COMPONENT
         return Command::FAILURE;
       }
 
-      $bytes = file_put_contents($templateFilename, '<p>' . $name->kebabCase() . ' works!</p>');
+      $bytes = file_put_contents($templateFilename, '<p>' . $name->toKebabCase() . ' works!</p>');
 
       if (false === $bytes) {
         $this->output->writeln("<error>Failed to write to $templateFilename.</error>");
@@ -88,7 +88,7 @@ COMPONENT
         return Command::FAILURE;
       }
 
-      $bytes = file_put_contents($stylesheetFilename, '/* ' . $name->pascalCase() . 'Component.css */');
+      $bytes = file_put_contents($stylesheetFilename, '/* ' . $name->toPascalCase() . 'Component.css */');
 
       if (false === $bytes) {
         $this->output->writeln("<error>Failed to write to $stylesheetFilename.</error>");
@@ -100,12 +100,12 @@ COMPONENT
     }
 
     if ($this->input->getOption('wc')) {
-      $webComponentFilename = Path::join($componentDir, $name->pascalCase() . 'Component.wc.ts');
+      $webComponentFilename = Path::join($componentDir, $name->toPascalCase() . 'Component.wc.ts');
 
       if (Command::SUCCESS !== WebComponentScaffolder::createComponentFile(
         $this->path,
         $webComponentFilename,
-        $name->pascalCase(),
+        $name->toPascalCase(),
         $this->name,
         $selector,
         $this->output

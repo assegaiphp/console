@@ -109,6 +109,14 @@ class DBConfig implements ConfigInterface
   }
 
   /** @return array<string, mixed> */
+  public function getDataSource(): array
+  {
+    return $this->dataSource();
+  }
+
+  /** @return array<string, mixed>
+   * @deprecated Use getDataSource(). Scheduled for removal in 0.13.0.
+   */
   public function dataSource(): array
   {
     $config = $this->config['databases'][$this->type][$this->name] ?? null;
@@ -119,15 +127,31 @@ class DBConfig implements ConfigInterface
   }
 
   /** The configured SQL database name; the config key still identifies the data source. */
+  public function resolvePhysicalDatabaseName(): string
+  {
+    return $this->physicalDatabaseName();
+  }
+
+  /** The configured SQL database name; the config key still identifies the data source.
+   * @deprecated Use resolvePhysicalDatabaseName(). Scheduled for removal in 0.13.0.
+   */
   public function physicalDatabaseName(): string
   {
-    return DatabaseName::resolve($this->name, $this->dataSource());
+    return DatabaseName::resolve($this->name, $this->getDataSource());
   }
 
   /** @return array{host:string,port:int,username:string,password:string,database:string} */
+  public function getSqlConnectionOptions(): array
+  {
+    return $this->sqlConnection();
+  }
+
+  /** @return array{host:string,port:int,username:string,password:string,database:string}
+   * @deprecated Use getSqlConnectionOptions(). Scheduled for removal in 0.13.0.
+   */
   public function sqlConnection(): array
   {
-    $config = $this->dataSource();
+    $config = $this->getDataSource();
     $type = DatabaseType::from($this->type);
     [$host, $port, $user] = match ($type) {
       DatabaseType::MYSQL => [DEFAULT_MYSQL_HOST, DEFAULT_MYSQL_PORT, DEFAULT_MYSQL_USER],
@@ -151,7 +175,7 @@ class DBConfig implements ConfigInterface
 
   public function sqlServerTrustsCertificate(): bool
   {
-    $config = $this->dataSource();
+    $config = $this->getDataSource();
     $value = array_key_exists('trustServerCertificate', $config)
       ? $config['trustServerCertificate']
       : ($config['trust_server_certificate'] ?? null);

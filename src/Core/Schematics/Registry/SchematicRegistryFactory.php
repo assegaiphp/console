@@ -24,7 +24,7 @@ class SchematicRegistryFactory
       return $registry;
     }
 
-    $workspaceAutoload = ComposerManifest::autoloadFile($directory);
+    $workspaceAutoload = ComposerManifest::resolveAutoloadFile($directory);
 
     if (is_file($workspaceAutoload)) {
       require_once $workspaceAutoload;

@@ -4,7 +4,7 @@ use Assegai\Console\Core\Packages\FirstPartyPackageCatalog;
 use PHPUnit\Framework\Assert;
 
 it('writes caret project ranges without changing their supported versions', function (string $from, string $to) {
-  expect(FirstPartyPackageCatalog::projectConstraint($from))->toBe($to)
+  expect(FirstPartyPackageCatalog::formatProjectConstraint($from))->toBe($to)
     ->and(\Assegai\Console\Util\ComposerManifest::removesSupport($from, $to))->toBeFalse()
     ->and(\Assegai\Console\Util\ComposerManifest::removesSupport($to, $from))->toBeFalse();
 })->with([
@@ -16,14 +16,14 @@ it('writes caret project ranges without changing their supported versions', func
 
 describe('FirstPartyPackageCatalog', function () {
   it('preserves later patches on the reviewed line and rejects unresolvable or different lines', function () {
-    $inventory = Assegai\Console\Releases\BundledRelease::inventory();
-    expect($inventory->requirementIssues('assegaiphp/core', '~0.11.9'))->toBe([])
-      ->and($inventory->requirementIssues('assegaiphp/core', '^0.12'))->not->toBe([])
-      ->and($inventory->requirementIssues('assegaiphp/core', '>0.12 <0.12'))->not->toBe([])
-      ->and($inventory->requirementIssues('assegaiphp/core', 'dev-main'))->not->toBe([]);
+    $inventory = Assegai\Console\Releases\BundledRelease::getInventory();
+    expect($inventory->findRequirementIssues('assegaiphp/core', '~0.11.9'))->toBe([])
+      ->and($inventory->findRequirementIssues('assegaiphp/core', '^0.12'))->not->toBe([])
+      ->and($inventory->findRequirementIssues('assegaiphp/core', '>0.12 <0.12'))->not->toBe([])
+      ->and($inventory->findRequirementIssues('assegaiphp/core', 'dev-main'))->not->toBe([]);
   });
   it('uses every released canonical module and its reviewed minimum', function () {
-    $constraints = FirstPartyPackageCatalog::recommendedConstraints();
+    $constraints = FirstPartyPackageCatalog::getRecommendedConstraints();
     expect($constraints)->toHaveCount(14)
       ->toMatchArray([
         'assegaiphp/core' => '~0.11.1', 'assegaiphp/console' => '~0.11.1',

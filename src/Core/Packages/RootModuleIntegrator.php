@@ -13,9 +13,9 @@ class RootModuleIntegrator
   public static function resolveRootModuleFilename(string $workspace): ?string
   {
     $layout = SourceLayout::load($workspace);
-    $rootModule = ApplicationMetadata::rootModule($workspace);
+    $rootModule = ApplicationMetadata::getRootModule($workspace);
     if ($rootModule !== null) {
-      $filename = $layout->classFile($rootModule);
+      $filename = $layout->findClassFile($rootModule);
       if ($filename === null) {
         throw new \RuntimeException('The declared root module is missing from the authored source tree: ' . $rootModule);
       }

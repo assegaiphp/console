@@ -142,7 +142,7 @@ class SchematicContext
       $this->getOptionValues(),
     ) + [
       '__LANGUAGE__' => $this->sourceLayout->language->value,
-      '__SOURCE_EXTENSION__' => $this->sourceLayout->language->extension(),
+      '__SOURCE_EXTENSION__' => $this->sourceLayout->language->getExtension(),
     ];
   }
 

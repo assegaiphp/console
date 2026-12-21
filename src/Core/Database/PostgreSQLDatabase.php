@@ -216,7 +216,7 @@ class PostgreSQLDatabase extends PDO implements SQLDatabaseConnectionInterface
     }
 
     try {
-      return $dbConfig->sqlConnection();
+      return $dbConfig->getSqlConnectionOptions();
     } catch (\InvalidArgumentException|RuntimeException $error) {
       $output->writeln('<error>' . $error->getMessage() . '</error>');
       return null;
@@ -254,8 +254,8 @@ class PostgreSQLDatabase extends PDO implements SQLDatabaseConnectionInterface
 
   private static function buildDsn(string $host, int $port, string $databaseName): string
   {
-    return 'pgsql:host=' . PostgreSqlConnectionString::literal($host)
-      . ';port=' . $port . ';dbname=' . PostgreSqlConnectionString::literal($databaseName);
+    return 'pgsql:host=' . PostgreSqlConnectionString::quoteLiteral($host)
+      . ';port=' . $port . ';dbname=' . PostgreSqlConnectionString::quoteLiteral($databaseName);
   }
 
   private static function getMaintenanceDatabaseName(string $databaseName): string

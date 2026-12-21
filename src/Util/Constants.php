@@ -5,10 +5,10 @@ const PACKAGE_NAME_CLI = 'assegaiphp/console';
 const PACKAGE_NAME_ORM = 'assegaiphp/orm';
 const PACKAGE_NAME_EVENTS = 'assegaiphp/events';
 // Compatibility names are projections of the single reviewed release inventory.
-define('RECOMMENDED_CORE_VERSION_CONSTRAINT', \Assegai\Console\Releases\BundledRelease::inventory()->recommendedConstraints()[PACKAGE_NAME_CORE]);
-define('RECOMMENDED_CLI_VERSION_CONSTRAINT', \Assegai\Console\Releases\BundledRelease::inventory()->recommendedConstraints()[PACKAGE_NAME_CLI]);
-define('RECOMMENDED_ORM_VERSION_CONSTRAINT', \Assegai\Console\Releases\BundledRelease::inventory()->recommendedConstraints()[PACKAGE_NAME_ORM]);
-define('RECOMMENDED_EVENTS_VERSION_CONSTRAINT', \Assegai\Console\Releases\BundledRelease::inventory()->recommendedConstraints()[PACKAGE_NAME_EVENTS]);
+define('RECOMMENDED_CORE_VERSION_CONSTRAINT', \Assegai\Console\Releases\BundledRelease::getInventory()->getRecommendedConstraints()[PACKAGE_NAME_CORE]);
+define('RECOMMENDED_CLI_VERSION_CONSTRAINT', \Assegai\Console\Releases\BundledRelease::getInventory()->getRecommendedConstraints()[PACKAGE_NAME_CLI]);
+define('RECOMMENDED_ORM_VERSION_CONSTRAINT', \Assegai\Console\Releases\BundledRelease::getInventory()->getRecommendedConstraints()[PACKAGE_NAME_ORM]);
+define('RECOMMENDED_EVENTS_VERSION_CONSTRAINT', \Assegai\Console\Releases\BundledRelease::getInventory()->getRecommendedConstraints()[PACKAGE_NAME_EVENTS]);
 const RECOMMENDED_FRAMEWORK_RELEASE_LINE = RECOMMENDED_CORE_VERSION_CONSTRAINT;
 const RECOMMENDED_FRAMEWORK_RELEASE_LINE_FALLBACK = RECOMMENDED_CORE_VERSION_CONSTRAINT;
 

@@ -56,7 +56,7 @@ class SchematicInit extends Command
       return Command::FAILURE;
     }
 
-    $localPaths = SchematicWorkspaceConfig::localPaths($workspace);
+    $localPaths = SchematicWorkspaceConfig::getLocalPaths($workspace);
     $schematicsRoot = Path::join($workspace, $localPaths[0] ?? 'schematics');
     $targetDirectory = Path::join($schematicsRoot, $requestedName);
 
@@ -222,7 +222,7 @@ PHP;
 
   private function resolveHandlerFilename(string $requestedName): string
   {
-    return (new Text($requestedName))->pascalCase() . 'Schematic.php';
+    return (new Text($requestedName))->toPascalCase() . 'Schematic.php';
   }
 
   private function resolveHandlerClass(
@@ -248,6 +248,6 @@ PHP;
       }
     }
 
-    return $baseNamespace . '\\Schematics\\' . (new Text($requestedName))->pascalCase() . 'Schematic';
+    return $baseNamespace . '\\Schematics\\' . (new Text($requestedName))->toPascalCase() . 'Schematic';
   }
 }

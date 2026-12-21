@@ -44,7 +44,7 @@ HELP);
     }
 
     try {
-      $key = ApplicationSecretKey::forWorkspace($workspace);
+      $key = ApplicationSecretKey::createForWorkspace($workspace);
       if ($key->replacesExistingKey() && ! $input->getOption('force')) {
         $output->writeln('<comment>Replacing APP_SECRET_KEY may invalidate tokens and encrypted data using the current key.</comment>');
         if (! $input->isInteractive()) {

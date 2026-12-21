@@ -72,7 +72,7 @@ abstract class AbstractInstaller implements InstallerInterface
       }
     }
 
-    $databaseName = trim((new Text((string) $projectName))->snakeCase(), '_');
+    $databaseName = trim((new Text((string) $projectName))->toSnakeCase(), '_');
 
     return $databaseName ?: 'app';
   }

@@ -96,7 +96,7 @@ describe('migration:setup', function () {
       foreach ($targets as $logical => $physical) {
         $config = new DBConfig(new ArrayInput([]), new NullOutput(), $logical, 'mariadb');
         expect($config->load())->toBe(Command::SUCCESS);
-        expect($config->physicalDatabaseName())->toBe($physical);
+        expect($config->resolvePhysicalDatabaseName())->toBe($physical);
       }
     } finally {
       chdir($previousWorkingDirectory);
@@ -273,7 +273,7 @@ PHP_SCRIPT;
       expect($config->sqlServerTrustsCertificate(...))->toThrow(InvalidArgumentException::class);
       $config = new DBConfig(new ArrayInput([]), new NullOutput(), 'invalid_host', 'mssql');
       expect($config->load())->toBe(Command::SUCCESS);
-      expect($config->sqlConnection(...))->toThrow(InvalidArgumentException::class, 'SQL Server host');
+      expect($config->getSqlConnectionOptions(...))->toThrow(InvalidArgumentException::class, 'SQL Server host');
     } finally {
       chdir($previous);
       deleteMigrationSetupWorkspace($workspace);

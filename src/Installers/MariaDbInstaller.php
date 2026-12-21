@@ -16,12 +16,12 @@ class MariaDbInstaller extends AbstractInstaller
     $this->output->writeln("Let's configure a MariaDB connection!");
 
     $defaultDatabaseName = $this->getSuggestedDatabaseName();
-    $dbName = $this->prompts->text('Database name', $defaultDatabaseName);
+    $dbName = $this->prompts->promptForText('Database name', $defaultDatabaseName);
 
-    $dbHost = $this->prompts->text('Host', DEFAULT_MARIADB_HOST);
-    $dbUser = $this->prompts->text('User', DEFAULT_MARIADB_USER);
-    $dbPassword = $this->prompts->password('Password');
-    $dbPort = $this->prompts->text('Port', (string) DEFAULT_MARIADB_PORT);
+    $dbHost = $this->prompts->promptForText('Host', DEFAULT_MARIADB_HOST);
+    $dbUser = $this->prompts->promptForText('User', DEFAULT_MARIADB_USER);
+    $dbPassword = $this->prompts->promptForPassword('Password');
+    $dbPort = $this->prompts->promptForText('Port', (string) DEFAULT_MARIADB_PORT);
 
     $newDatabaseConfig = [
       'databases' => [

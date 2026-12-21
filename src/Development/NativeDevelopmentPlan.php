@@ -169,7 +169,7 @@ final class NativeDevelopmentPlan
         throw new RuntimeException('--open must be 1 when requested.');
       }
       $uri = 'http://' . (str_contains($ip, ':') ? '[' . $ip . ']' : $host) . ':' . $port;
-      $browserArguments = BrowserCommand::forUri($uri);
+      $browserArguments = BrowserCommand::buildForUri($uri);
       if ($browserArguments === null) {
         throw new RuntimeException('No supported browser opener is available for --open.');
       }

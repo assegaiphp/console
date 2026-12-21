@@ -57,6 +57,19 @@ class CliPrompt
     return confirm($label, $default, $yes, $no, false, null, $hint);
   }
 
+  public function promptForText(
+    string $label,
+    string $default = '',
+    string $hint = '',
+    string $placeholder = '',
+    bool|string $required = false,
+    mixed $validate = null,
+  ): string
+  {
+    return $this->text($label, $default, $hint, $placeholder, $required, $validate);
+  }
+
+  /** @deprecated Use promptForText(). Scheduled for removal in 0.13.0. */
   public function text(
     string $label,
     string $default = '',
@@ -88,6 +101,15 @@ class CliPrompt
     );
   }
 
+  public function promptForPassword(
+    string $label,
+    string $hint = '',
+  ): string
+  {
+    return $this->password($label, $hint);
+  }
+
+  /** @deprecated Use promptForPassword(). Scheduled for removal in 0.13.0. */
   public function password(
     string $label,
     string $hint = '',

@@ -12,13 +12,13 @@ class LocalSchematicLoader
    */
   public static function load(string $workspace): array
   {
-    if (SchematicWorkspaceConfig::allowOverrides($workspace)) {
+    if (SchematicWorkspaceConfig::allowsOverrides($workspace)) {
       throw new RuntimeException('Custom schematic overrides are not supported in v1.');
     }
 
     $definitions = [];
 
-    foreach (SchematicWorkspaceConfig::localPaths($workspace) as $path) {
+    foreach (SchematicWorkspaceConfig::getLocalPaths($workspace) as $path) {
       $root = Path::join($workspace, $path);
 
       if (! is_dir($root)) {

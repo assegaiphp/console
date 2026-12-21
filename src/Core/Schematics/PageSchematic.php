@@ -176,12 +176,12 @@ PHP;
     }
 
     $directory = $this->getRootDirectoryPath();
-    $filename = Path::join($directory, $this->nameText->pascalCase() . 'Component.wc.ts');
+    $filename = Path::join($directory, $this->nameText->toPascalCase() . 'Component.wc.ts');
 
     return WebComponentScaffolder::createComponentFile(
       $this->path,
       $filename,
-      $this->nameText->pascalCase(),
+      $this->nameText->toPascalCase(),
       $this->name,
       $this->selector,
       $this->output
@@ -194,7 +194,7 @@ PHP;
   #[Override]
   protected function getModuleUpdates(): array
   {
-    $moduleName = $this->nameText->pascalCase() . 'Module';
+    $moduleName = $this->nameText->toPascalCase() . 'Module';
 
     return [
       'use' => [$this->getGeneratedNamespace() . '\\' . $moduleName],

@@ -52,7 +52,7 @@ class ApiExport extends Command
         if (!is_string($compiler)) {
           throw new RuntimeException('--compiler must identify an absolute compiler script.');
         }
-        $encoded = (new ProjectCompiler($compiler))->selectedApiExport($workspace, $format)->contents;
+        $encoded = (new ProjectCompiler($compiler))->readSelectedApiExport($workspace, $format)->contents;
         if ($format === ApiFormat::OpenApi && $input->getOption('output') === null) {
           $output->write($encoded, options: OutputInterface::OUTPUT_RAW);
           return Command::SUCCESS;
@@ -71,7 +71,7 @@ class ApiExport extends Command
       }
       $outputFile = $this->resolveOutputFile(
         $workspace,
-        (string) ($input->getOption('output') ?: $format->defaultOutput())
+        (string) ($input->getOption('output') ?: $format->getDefaultOutput())
       );
 
       if (!is_dir(dirname($outputFile)) && !mkdir(dirname($outputFile), 0775, true) && !is_dir(dirname($outputFile))) {
