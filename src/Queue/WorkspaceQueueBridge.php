@@ -527,7 +527,7 @@ class WorkspaceQueueBridge
       return;
     }
 
-    $autoloadFile = ComposerManifest::autoloadFile($this->workspace);
+    $autoloadFile = ComposerManifest::resolveAutoloadFile($this->workspace);
 
     if (!is_file($autoloadFile)) {
       throw new RuntimeException('This project is missing its configured Composer autoloader. Run composer install first.');

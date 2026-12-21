@@ -137,7 +137,7 @@ require $projectAutoload;
 echo json_encode([
   \$inspector->getCLIVersion(),
   \$inspector->getPackageVersion(PACKAGE_NAME_CLI),
-  Assegai\Console\Util\CliVersionChecker::forRunningCli()->getCurrentVersion(),
+  Assegai\Console\Util\CliVersionChecker::createForRunningCli()->getCurrentVersion(),
   recommended_framework_release_line(),
   RECOMMENDED_FRAMEWORK_RELEASE_LINE,
   RECOMMENDED_ORM_VERSION_CONSTRAINT,

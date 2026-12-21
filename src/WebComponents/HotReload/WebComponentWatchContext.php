@@ -14,6 +14,12 @@ final class WebComponentWatchContext
   public const string STATE_ENV = 'ASSEGAI_WC_STATE_DIR';
   public const string LAUNCH_ENV = 'ASSEGAI_WC_HOT_RELOAD';
 
+  public static function resolveStateDirectory(string $workspace): string
+  {
+    return static::stateDirectory($workspace);
+  }
+
+  /** @deprecated Use resolveStateDirectory(). Scheduled for removal in 0.13.0. */
   public static function stateDirectory(string $workspace): string
   {
     $selected = getenv(self::STATE_ENV, local_only: true);
@@ -58,7 +64,7 @@ final class WebComponentWatchContext
       return null;
     }
 
-    $paths = new $applicationPaths(applicationRoot: $workspace, stateDirectory: self::stateDirectory($workspace));
+    $paths = new $applicationPaths(applicationRoot: $workspace, stateDirectory: self::resolveStateDirectory($workspace));
     return static function (?string $group) use ($stateFilename, $paths): string {
       $filename = $stateFilename($paths, $group);
       if (!is_string($filename)) {

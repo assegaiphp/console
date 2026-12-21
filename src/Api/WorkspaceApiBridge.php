@@ -76,7 +76,7 @@ class WorkspaceApiBridge
 
   public function resolveRootModuleClass(): string
   {
-    $declaredRootModule = ApplicationMetadata::rootModule($this->workspace);
+    $declaredRootModule = ApplicationMetadata::getRootModule($this->workspace);
     if ($declaredRootModule !== null) {
       return $declaredRootModule;
     }
@@ -112,7 +112,7 @@ class WorkspaceApiBridge
       return;
     }
 
-    $autoloadFile = ComposerManifest::autoloadFile($this->workspace);
+    $autoloadFile = ComposerManifest::resolveAutoloadFile($this->workspace);
 
     if (!is_file($autoloadFile)) {
       throw new RuntimeException('This project is missing its configured Composer autoloader. Run composer install first.');

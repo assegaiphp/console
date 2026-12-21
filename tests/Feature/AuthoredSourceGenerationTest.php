@@ -161,10 +161,10 @@ it('rejects ambiguous authored classes and unsafe output paths', function () {
     copy($workspace . '/app/Core/KernelModule.ppphp', $workspace . '/app/Core/KernelModule.php');
     $layout = SourceLayout::load($workspace);
     expect(fn() => $layout->findSourceFile('Core/KernelModule'))->toThrow(RuntimeException::class, 'Ambiguous authored class');
-    expect(fn() => $layout->outputPath('app/Core/KernelModule.ppphp'))->toThrow(RuntimeException::class, 'other language extension');
-    expect(fn() => $layout->destination('../escaped.php'))->toThrow(RuntimeException::class);
+    expect(fn() => $layout->resolveOutputPath('app/Core/KernelModule.ppphp'))->toThrow(RuntimeException::class, 'other language extension');
+    expect(fn() => $layout->resolveDestination('../escaped.php'))->toThrow(RuntimeException::class);
     symlink($workspace . '/vendor', $workspace . '/app/Linked');
-    expect(fn() => $layout->destination('app/Linked/Escaped.php'))->toThrow(RuntimeException::class);
+    expect(fn() => $layout->resolveDestination('app/Linked/Escaped.php'))->toThrow(RuntimeException::class);
     $tester = new CommandTester(new Generate());
     expect($tester->execute(['schematic' => 'service', 'name' => 'sample', '--directory' => $workspace, '--language' => 'javascript']))->toBe(1);
     expect($tester->getDisplay())->toContain('Supported source languages: php, ppphp.');

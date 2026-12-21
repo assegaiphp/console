@@ -35,7 +35,7 @@ final class SchematicTemplateVariables
       : array_values(array_filter(explode('/', $subdirectory), static fn(string $segment): bool => $segment !== ''));
 
     $subdirectoryNamespace = implode('\\', array_map(
-      static fn(string $segment): string => (new Text($segment))->pascalCase(),
+      static fn(string $segment): string => (new Text($segment))->toPascalCase(),
       $subdirectorySegments
     ));
 
@@ -44,19 +44,19 @@ final class SchematicTemplateVariables
     $currentNamespace = trim(implode('\\', array_filter([
       trim($baseNamespace, '\\'),
       $subdirectoryNamespace,
-      $isFlat ? '' : $nameText->pascalCase(),
+      $isFlat ? '' : $nameText->toPascalCase(),
     ])), '\\');
 
     $variables = [
-      '__NAME__' => $nameText->pascalCase(),
-      '__KEBAB__' => $nameText->kebabCase(),
-      '__CAMEL__' => $nameText->camelCase(),
-      '__SINGULAR_LC__' => strtolower($singularName->pascalCase()),
-      '__SINGULAR_CAMEL__' => $singularName->camelCase(),
-      '__SINGULAR__' => $singularName->pascalCase(),
-      '__PLURAL_KEBAB__' => $pluralName->kebabCase(),
-      '__PLURAL_LC__' => strtolower($pluralName->pascalCase()),
-      '__PLURAL__' => $pluralName->pascalCase(),
+      '__NAME__' => $nameText->toPascalCase(),
+      '__KEBAB__' => $nameText->toKebabCase(),
+      '__CAMEL__' => $nameText->toCamelCase(),
+      '__SINGULAR_LC__' => strtolower($singularName->toPascalCase()),
+      '__SINGULAR_CAMEL__' => $singularName->toCamelCase(),
+      '__SINGULAR__' => $singularName->toPascalCase(),
+      '__PLURAL_KEBAB__' => $pluralName->toKebabCase(),
+      '__PLURAL_LC__' => strtolower($pluralName->toPascalCase()),
+      '__PLURAL__' => $pluralName->toPascalCase(),
       '__BASE_NAMESPACE__' => trim($baseNamespace, '\\'),
       '__SUBDIRECTORY_NAMESPACE__' => $subdirectoryNamespace,
       '__CURRENT_NAMESPACE__' => $currentNamespace,

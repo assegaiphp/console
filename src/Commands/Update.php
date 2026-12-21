@@ -231,7 +231,7 @@ class Update extends Command
       $beforeRequirements = is_array($before[$section] ?? null) ? $before[$section] : [];
       $afterRequirements = is_array($after[$section] ?? null) ? $after[$section] : [];
 
-      foreach (array_keys(FirstPartyPackageCatalog::recommendedConstraints()) as $packageName) {
+      foreach (array_keys(FirstPartyPackageCatalog::getRecommendedConstraints()) as $packageName) {
         $beforeConstraint = $beforeRequirements[$packageName] ?? null;
         $afterConstraint = $afterRequirements[$packageName] ?? null;
 
@@ -539,7 +539,7 @@ class Update extends Command
         continue;
       }
 
-      $recommendations = FirstPartyPackageCatalog::recommendedConstraints();
+      $recommendations = FirstPartyPackageCatalog::getRecommendedConstraints();
       foreach (array_keys($requirements) as $packageName) {
         if (str_starts_with($packageName, 'assegaiphp/') && !isset($recommendations[$packageName])) {
           throw new RuntimeException("Please review $packageName: it is not a released module in this Console inventory.");
@@ -558,10 +558,10 @@ class Update extends Command
           RequirementIntent::CoordinatedUpgrade,
         );
         $constraint = $composerConfig[$section][$packageName] ?? null;
-        if (!is_string($constraint) || BundledRelease::inventory()->requirementIssues($packageName, $constraint) !== []) {
+        if (!is_string($constraint) || BundledRelease::getInventory()->findRequirementIssues($packageName, $constraint) !== []) {
           throw new RuntimeException("Please review $packageName in $section: its custom or newer requirement conflicts with the coordinated release plan. No project files were changed.");
         }
-        $composerConfig[$section][$packageName] = FirstPartyPackageCatalog::projectConstraint($constraint);
+        $composerConfig[$section][$packageName] = FirstPartyPackageCatalog::formatProjectConstraint($constraint);
         $packages[] = $packageName;
       }
     }

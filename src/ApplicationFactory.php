@@ -45,7 +45,7 @@ class ApplicationFactory
   ): Application
   {
     $normalizedArgv = CliInputNormalizer::normalize($argv ?? ($_SERVER['argv'] ?? []));
-    $versionChecker ??= CliVersionChecker::forRunningCli();
+    $versionChecker ??= CliVersionChecker::createForRunningCli();
     $application = new AssegaiApplication($versionChecker, $normalizedArgv);
     $application->addCommands(self::builtinCommands($versionChecker));
 

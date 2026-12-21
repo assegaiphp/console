@@ -123,7 +123,7 @@ final class ReleaseInventoryValidatorTest extends TestCase
     $result = (new ReleaseInventoryValidator())->validateFiles($this->inventoryFile, $this->modulesFile, ReleaseStage::Prepare, $this->evidenceFile);
     expect($result->issues)->toBe([])->and($result->isReady)->toBeTrue();
     $inventory = $result->inventory ?? throw new RuntimeException('The valid fixture has no inventory.');
-    $request = $inventory->websiteRequest($result->inventorySha256 ?? throw new RuntimeException('Missing inventory hash.'), $result->canonicalModulesSha256 ?? throw new RuntimeException('Missing module hash.'));
+    $request = $inventory->buildWebsiteRequest($result->inventorySha256 ?? throw new RuntimeException('Missing inventory hash.'), $result->canonicalModulesSha256 ?? throw new RuntimeException('Missing module hash.'));
     expect($request['requirements']['archives'])->toEqual($this->releasePlan['website']['archives'])
       ->and($request['canonicalModulesSha256'])->toBe('sha256:' . self::hashFile($this->modulesFile))
       ->and($inventory->packageReleaseLines)->toMatchArray(['assegaiphp/core' => '1.2', 'assegaiphp/attributes' => '1.0', 'assegaiphp/rabbitmq' => '3.4']);
@@ -149,9 +149,9 @@ final class ReleaseInventoryValidatorTest extends TestCase
 
   public function testUsesComposerNormalizationForTwoPartTagsAndNarrowCustomRanges(): void
   {
-    expect(ReleaseInventoryValidator::constraintIssues('10.1', '~10.1.0', '10.1'))->toBe([])
+    expect(ReleaseInventoryValidator::findConstraintIssues('10.1', '~10.1.0', '10.1'))->toBe([])
       ->and(ReleaseInventoryValidator::versionsMatch('v10.1', '10.1.0'))->toBeTrue()
-      ->and(ReleaseInventoryValidator::constraintIssues('1.2.3', '>=1.2.3 <1.3.0', '1.2'))->toBe([]);
+      ->and(ReleaseInventoryValidator::findConstraintIssues('1.2.3', '>=1.2.3 <1.3.0', '1.2'))->toBe([]);
   }
 
   public function testSeparatesPrepareReadinessFromActualStablePublication(): void
@@ -269,10 +269,10 @@ final class ReleaseInventoryValidatorTest extends TestCase
 
   public function testRejectsRangesBelowReviewedMinimumsEvenWithinTheCorrectStream(): void
   {
-    self::assertNotSame([], ReleaseInventoryValidator::subsetIssues('~0.11.0', '~0.11.1'));
-    self::assertSame([], ReleaseInventoryValidator::subsetIssues('~0.11.1', '~0.11.1'));
-    self::assertFalse(ReleaseInventoryValidator::versionAllowed('0.11.0', '~0.11.1'));
-    self::assertSame([], ReleaseInventoryValidator::constraintIssues('0.11.2', '~0.11.1', '0.11'));
+    self::assertNotSame([], ReleaseInventoryValidator::findSubsetIssues('~0.11.0', '~0.11.1'));
+    self::assertSame([], ReleaseInventoryValidator::findSubsetIssues('~0.11.1', '~0.11.1'));
+    self::assertFalse(ReleaseInventoryValidator::allowsVersion('0.11.0', '~0.11.1'));
+    self::assertSame([], ReleaseInventoryValidator::findConstraintIssues('0.11.2', '~0.11.1', '0.11'));
   }
 
   public function testIndependentArtifactPatchKeepsTheCompatibilityFloorAndExactPublicationIdentity(): void
@@ -285,9 +285,9 @@ final class ReleaseInventoryValidatorTest extends TestCase
     $manifest = $this->writeRelease('manifest', ['name' => 'assegaiphp/console', 'require' => (object) ['assegaiphp/core' => '~1.2.0']]);
     self::assertSame('passed', $validator->validateManifestFiles($this->inventoryFile, $this->modulesFile, $manifest)['status']);
     $inventory = $validator->loadInventory($this->inventoryFile, $this->modulesFile);
-    self::assertSame([], $inventory->requirementIssues('assegaiphp/core', '~1.2.9'));
+    self::assertSame([], $inventory->findRequirementIssues('assegaiphp/core', '~1.2.9'));
     self::assertSame(['require' => ['assegaiphp/core' => '~1.2.9']], \Assegai\Console\Util\ComposerManifest::ensureRecommendedRequirement(
-      ['require' => ['assegaiphp/core' => '~1.2.9']], 'assegaiphp/core', $inventory->recommendedConstraints()['assegaiphp/core']));
+      ['require' => ['assegaiphp/core' => '~1.2.9']], 'assegaiphp/core', $inventory->getRecommendedConstraints()['assegaiphp/core']));
     $core = $this->writeRelease('manifest', ['name' => 'assegaiphp/core']);
     self::assertSame('passed', $validator->validateManifestFiles($this->inventoryFile, $this->modulesFile, $core, 'refs/tags/1.2.1')['status']);
     self::assertSame('blocked', $validator->validateManifestFiles($this->inventoryFile, $this->modulesFile, $core, 'refs/tags/1.2.0')['status']);
@@ -372,11 +372,11 @@ final class ReleaseInventoryValidatorTest extends TestCase
   public function testContainmentUsesCompleteComposerSetsIncludingGapsAndUnions(): void
   {
     $envelope = '>=0.11.0 <0.11.2 || >=0.11.3 <0.12.0';
-    self::assertSame([], ReleaseInventoryValidator::constraintIssues('0.11.3', $envelope, '0.11'));
-    self::assertSame([], ReleaseInventoryValidator::subsetIssues('~0.11.3', $envelope));
-    self::assertNotSame([], ReleaseInventoryValidator::subsetIssues('~0.11.0', $envelope));
-    self::assertFalse(ReleaseInventoryValidator::versionAllowed('0.11.2', $envelope));
-    self::assertFalse(ReleaseInventoryValidator::versionAllowed('0.11.3-beta', $envelope));
+    self::assertSame([], ReleaseInventoryValidator::findConstraintIssues('0.11.3', $envelope, '0.11'));
+    self::assertSame([], ReleaseInventoryValidator::findSubsetIssues('~0.11.3', $envelope));
+    self::assertNotSame([], ReleaseInventoryValidator::findSubsetIssues('~0.11.0', $envelope));
+    self::assertFalse(ReleaseInventoryValidator::allowsVersion('0.11.2', $envelope));
+    self::assertFalse(ReleaseInventoryValidator::allowsVersion('0.11.3-beta', $envelope));
   }
 
   public function testLoadsOfflineDataThroughTheSameReaderAndRejectsChangedBundleBytes(): void
@@ -388,7 +388,7 @@ final class ReleaseInventoryValidatorTest extends TestCase
     file_put_contents($directory . '/source.json', json_encode(['schema' => 1, 'repository' => 'assegaiphp/core',
       'sourceSha' => str_repeat('a', 40), 'canonicalModulesPath' => 'meta/framework-modules.json', 'inventoryPath' => 'meta/releases/test.json',
       'inventorySha256' => 'sha256:' . self::hashFile($this->inventoryFile), 'canonicalModulesSha256' => 'sha256:' . self::hashFile($this->modulesFile)], JSON_THROW_ON_ERROR));
-    expect(\Assegai\Console\Releases\BundledRelease::load($directory)->recommendedConstraints())->toEqual(array_map(static fn(array $plan): string => $plan['installConstraint'], $this->releasePlan['packages']));
+    expect(\Assegai\Console\Releases\BundledRelease::load($directory)->getRecommendedConstraints())->toEqual(array_map(static fn(array $plan): string => $plan['installConstraint'], $this->releasePlan['packages']));
     file_put_contents($directory . '/inventory.json', "\n", FILE_APPEND);
     expect(fn() => \Assegai\Console\Releases\BundledRelease::load($directory))->toThrow(RuntimeException::class, 'hashes');
   }
@@ -409,7 +409,7 @@ final class ReleaseInventoryValidatorTest extends TestCase
     $validator = new ReleaseInventoryValidator();
     $result = $validator->validateFiles($this->inventoryFile, $this->modulesFile, ReleaseStage::Prepare, $this->evidenceFile);
     expect($result->isReady)->toBeTrue();
-    self::assertArrayNotHasKey($name, ($result->inventory ?? throw new RuntimeException('Missing fixture inventory.'))->recommendedConstraints());
+    self::assertArrayNotHasKey($name, ($result->inventory ?? throw new RuntimeException('Missing fixture inventory.'))->getRecommendedConstraints());
     $this->releaseEvidence['modules']['assegaiphp/core']['require'] = (object) [$name => '~1.2.0'];
     $this->releaseEvidence['cli']['catalog'][$name] = '~1.2.0';
     $this->writeRelease('evidence', $this->releaseEvidence);
@@ -535,7 +535,7 @@ final class ReleaseInventoryValidatorTest extends TestCase
     $copy = $this->releaseDirectory . '/source-copy';
     mkdir($copy);
     copy($website . '/composer.json', $copy . '/composer.json');
-    $checkout = \Assegai\Console\Releases\SourceCheckout::at($website);
+    $checkout = \Assegai\Console\Releases\SourceCheckout::openAt($website);
     $checkout->verifyFiles($git(['rev-parse', 'HEAD']), [$copy . '/composer.json'], $copy);
     file_put_contents($copy . '/composer.json', "\n", FILE_APPEND);
     expect(fn() => $checkout->verifyFiles($git(['rev-parse', 'HEAD']), [$copy . '/composer.json'], $copy))

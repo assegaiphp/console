@@ -61,7 +61,7 @@ class Add extends Command
       $composerConfig = ComposerManifest::ensureRecommendedRequirement($composerConfig, $packageName, $packageMetadata['constraint']);
       if (str_starts_with($packageName, 'assegaiphp/')) {
         $constraint = $composerConfig['require'][$packageName] ?? null;
-        if (!is_string($constraint) || BundledRelease::inventory()->requirementIssues($packageName, $constraint, ReleasePurpose::PublishedCompatibility) !== []) {
+        if (!is_string($constraint) || BundledRelease::getInventory()->findRequirementIssues($packageName, $constraint, ReleasePurpose::PublishedCompatibility) !== []) {
           throw new RuntimeException("Please review the custom or newer $packageName requirement against the coordinated release plan. No project files were changed.");
         }
       }

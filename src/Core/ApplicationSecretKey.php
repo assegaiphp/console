@@ -54,6 +54,12 @@ REGEX;
     }
   }
 
+  public static function createForWorkspace(string $workspace): self
+  {
+    return static::forWorkspace($workspace);
+  }
+
+  /** @deprecated Use createForWorkspace(). Scheduled for removal in 0.13.0. */
   public static function forWorkspace(string $workspace): self
   {
     $filename = Path::join($workspace, '.env');

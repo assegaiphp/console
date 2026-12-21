@@ -14,6 +14,15 @@ final class DependencySupport
   /** The containing owner receipt binds consumer source, manifest and require section/key.
    * @return list<string>
    */
+  public static function findIssues(string $requirement, ?string $recommendation, mixed $value): array
+  {
+    return static::issues($requirement, $recommendation, $value);
+  }
+
+  /** The containing owner receipt binds consumer source, manifest and require section/key.
+   * @return list<string>
+   * @deprecated Use findIssues(). Scheduled for removal in 0.13.0.
+   */
   public static function issues(string $requirement, ?string $recommendation, mixed $value): array
   {
     try {
@@ -21,7 +30,7 @@ final class DependencySupport
       $covered = $recommendation === null ? [] : [ComposerManifest::parseRequirement($recommendation)];
       if ($value === null && $covered !== [] && Intervals::isSubsetOf($claimed, $covered[0])) { return []; }
       $support = ReleaseInventoryValidator::map($value);
-      ReleaseInventoryValidator::keys($support, ['requirement', 'contracts', 'samples']);
+      ReleaseInventoryValidator::assertKeys($support, ['requirement', 'contracts', 'samples']);
       if ($support['requirement'] !== $requirement || !is_array($support['contracts']) || !array_is_list($support['contracts'])
         || $support['contracts'] === [] || count($support['contracts']) > 32
         || !is_array($support['samples']) || !array_is_list($support['samples']) || count($support['samples']) > 128) {
@@ -30,11 +39,11 @@ final class DependencySupport
       $samples = [];
       foreach ($support['samples'] as $entry) {
         $sample = ReleaseInventoryValidator::map($entry);
-        ReleaseInventoryValidator::keys($sample, ['version', 'sourceSha', 'lockSha256', 'graphSha256', 'check']);
+        ReleaseInventoryValidator::assertKeys($sample, ['version', 'sourceSha', 'lockSha256', 'graphSha256', 'check']);
         $check = ReleaseInventoryValidator::map($sample['check']);
-        ReleaseInventoryValidator::keys($check, ['status', 'environment']);
-        if (!is_string($sample['version']) || !ReleaseInventoryValidator::versionAllowed($sample['version'], $requirement)
-          || !ReleaseEvidenceValidator::gitSha($sample['sourceSha']) || !ReleaseInventoryValidator::isHash($sample['lockSha256'])
+        ReleaseInventoryValidator::assertKeys($check, ['status', 'environment']);
+        if (!is_string($sample['version']) || !ReleaseInventoryValidator::allowsVersion($sample['version'], $requirement)
+          || !ReleaseEvidenceValidator::isGitCommitSha($sample['sourceSha']) || !ReleaseInventoryValidator::isHash($sample['lockSha256'])
           || !ReleaseInventoryValidator::isHash($sample['graphSha256']) || $check['status'] !== 'passed'
           || !is_string($check['environment']) || $check['environment'] === '' || strlen($check['environment']) > 256
           || preg_match('/[\x00-\x1f\x7f]/', $check['environment'])) {
@@ -44,14 +53,14 @@ final class DependencySupport
       }
       foreach ($support['contracts'] as $entry) {
         $contract = ReleaseInventoryValidator::map($entry);
-        ReleaseInventoryValidator::keys($contract, ['interval', 'historySha256', 'apiBasisSha256']);
+        ReleaseInventoryValidator::assertKeys($contract, ['interval', 'historySha256', 'apiBasisSha256']);
         if (!is_string($contract['interval']) || !ReleaseInventoryValidator::isHash($contract['historySha256'])
           || !ReleaseInventoryValidator::isHash($contract['apiBasisSha256'])) {
           throw new \RuntimeException('A reviewed consumer support interval requires provider release-history and API-basis identities.');
         }
         $interval = ComposerManifest::parseRequirement($contract['interval']);
         if (!Intervals::haveIntersections($interval, $claimed)
-          || !array_any($samples, static fn(string $version): bool => ReleaseInventoryValidator::versionAllowed($version, $contract['interval']))) {
+          || !array_any($samples, static fn(string $version): bool => ReleaseInventoryValidator::allowsVersion($version, $contract['interval']))) {
           throw new \RuntimeException('Each reviewed interval needs an executed sample in the consumer requirement; samples do not establish the interval themselves.');
         }
         $covered[] = $interval;

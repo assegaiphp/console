@@ -8,6 +8,14 @@ namespace Assegai\Console\Util;
 final class BrowserCommand
 {
   /** @return non-empty-list<string>|null */
+  public static function buildForUri(string $uri): ?array
+  {
+    return static::forUri($uri);
+  }
+
+  /** @return non-empty-list<string>|null
+   * @deprecated Use buildForUri(). Scheduled for removal in 0.13.0.
+   */
   public static function forUri(string $uri): ?array
   {
     if (!in_array(parse_url($uri, PHP_URL_SCHEME), ['http', 'https'], true) || preg_match('/[\x00-\x20\x7f]/', $uri)) {

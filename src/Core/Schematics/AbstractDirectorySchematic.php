@@ -99,7 +99,7 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
         $this->nameText = new Text($this->name);
         $this->singularName = new Text($this->nameText->getSingularForm());
         $this->pluralName = new Text($this->singularName->getPluralForm());
-        $this->directoryName = $this->nameText->pascalCase();
+        $this->directoryName = $this->nameText->toPascalCase();
         $this->inspector = new Inspector($this->input, $this->output);
         $this->configure();
     }
@@ -174,12 +174,12 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
         $output = [];
 
         foreach ($structure as $name => $value) {
-            $path = str_replace('__NAME__', $this->nameText->pascalCase(), $name);
-            $path = str_replace('__SINGULAR_LC__', strtolower($this->singularName->pascalCase()), $path);
-            $path = str_replace('__SINGULAR_CAMEL__', $this->singularName->camelCase(), $path);
-            $path = str_replace('__SINGULAR__', $this->singularName->pascalCase(), $path);
-            $path = str_replace('__PLURAL_LC__', strtolower($this->pluralName->pascalCase()), $path);
-            $path = str_replace('__PLURAL__', $this->pluralName->pascalCase(), $path);
+            $path = str_replace('__NAME__', $this->nameText->toPascalCase(), $name);
+            $path = str_replace('__SINGULAR_LC__', strtolower($this->singularName->toPascalCase()), $path);
+            $path = str_replace('__SINGULAR_CAMEL__', $this->singularName->toCamelCase(), $path);
+            $path = str_replace('__SINGULAR__', $this->singularName->toPascalCase(), $path);
+            $path = str_replace('__PLURAL_LC__', strtolower($this->pluralName->toPascalCase()), $path);
+            $path = str_replace('__PLURAL__', $this->pluralName->toPascalCase(), $path);
 
             $output[$path] = is_array($value) ? $this->resolvePathNames($value) : $value;
         }
@@ -202,15 +202,15 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
             $content = $value;
             if (is_string($content)) {
                 $content = str_replace(DEFAULT_NAMESPACE, $this->namespace, $content);
-                $content = str_replace('__NAME__', $this->nameText->pascalCase(), $content);
-                $content = str_replace('__KEBAB__', $this->nameText->kebabCase(), $content);
-                $content = str_replace('__CAMEL__', $this->nameText->camelCase(), $content);
-                $content = str_replace('__SINGULAR_LC__', strtolower($this->singularName->pascalCase()), $content);
-                $content = str_replace('__SINGULAR_CAMEL__', $this->singularName->camelCase(), $content);
-                $content = str_replace('__SINGULAR__', $this->singularName->pascalCase(), $content);
-                $content = str_replace('__PLURAL_KEBAB__', $this->pluralName->kebabCase(), $content);
-                $content = str_replace('__PLURAL_LC__', strtolower($this->pluralName->pascalCase()), $content);
-                $content = str_replace('__PLURAL__', $this->pluralName->pascalCase(), $content);
+                $content = str_replace('__NAME__', $this->nameText->toPascalCase(), $content);
+                $content = str_replace('__KEBAB__', $this->nameText->toKebabCase(), $content);
+                $content = str_replace('__CAMEL__', $this->nameText->toCamelCase(), $content);
+                $content = str_replace('__SINGULAR_LC__', strtolower($this->singularName->toPascalCase()), $content);
+                $content = str_replace('__SINGULAR_CAMEL__', $this->singularName->toCamelCase(), $content);
+                $content = str_replace('__SINGULAR__', $this->singularName->toPascalCase(), $content);
+                $content = str_replace('__PLURAL_KEBAB__', $this->pluralName->toKebabCase(), $content);
+                $content = str_replace('__PLURAL_LC__', strtolower($this->pluralName->toPascalCase()), $content);
+                $content = str_replace('__PLURAL__', $this->pluralName->toPascalCase(), $content);
             }
 
             $output[$name] = is_array($content) ? $this->resolveContent($content) : $content;
@@ -238,10 +238,10 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
 
         foreach ($directoryStructure as $name => $content) {
             if (is_string($content) && str_ends_with($name, '.php')) {
-                $name = substr($name, 0, -4) . $this->getSourceLayout()->language->extension();
+                $name = substr($name, 0, -4) . $this->getSourceLayout()->language->getExtension();
                 $content = $this->getSourceLayout()->language->render($content);
             }
-            $path = $this->getSourceLayout()->outputPath(
+            $path = $this->getSourceLayout()->resolveOutputPath(
                 substr($workingDirectory, strlen($this->getSourceLayout()->workspace) + 1) . '/' . $name,
             );
             if (is_array($content)) {
@@ -283,7 +283,7 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
         }
 
         $root = Path::join(...$segments);
-        return $this->getSourceLayout()->destination(substr($root, strlen($this->getSourceLayout()->workspace) + 1));
+        return $this->getSourceLayout()->resolveDestination(substr($root, strlen($this->getSourceLayout()->workspace) + 1));
     }
 
     /**
@@ -298,7 +298,7 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
         $segments = array_filter(explode('/', $this->subdirectory));
 
         return array_map(
-            fn(string $segment): string => (new Text($segment))->pascalCase(),
+            fn(string $segment): string => (new Text($segment))->toPascalCase(),
             $segments
         );
     }
@@ -313,7 +313,7 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
         $parts = [trim($this->namespace, '\\')];
 
         if ($this->shouldNestGeneratedDirectory()) {
-            $parts[] = $this->nameText->pascalCase();
+            $parts[] = $this->nameText->toPascalCase();
         }
 
         if (is_string($suffix) && trim($suffix, '\\') !== '') {
@@ -334,9 +334,9 @@ abstract class AbstractDirectorySchematic implements SchematicInterface
             return Command::SUCCESS;
         }
 
-        $moduleFilename = $this->getSourceLayout()->nearestModule(
+        $moduleFilename = $this->getSourceLayout()->findNearestModule(
             $this->shouldNestGeneratedDirectory() ? dirname($this->getRootDirectoryPath()) : $this->getRootDirectoryPath(),
-            $this->nameText->pascalCase() . 'Module',
+            $this->nameText->toPascalCase() . 'Module',
         ) ?: 'AppModule';
         $previousWorkingDirectory = getcwd();
 

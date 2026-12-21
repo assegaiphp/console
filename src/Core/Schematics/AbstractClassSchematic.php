@@ -96,7 +96,7 @@ abstract class AbstractClassSchematic implements SchematicInterface
     protected array $interfaces = [],
   )
   {
-    $this->properName = (new Text($this->name))->pascalCase();
+    $this->properName = (new Text($this->name))->toPascalCase();
     $this->inspector = new Inspector($this->input, $this->output);
     $this->configure();
   }

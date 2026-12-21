@@ -83,7 +83,7 @@ final class WebComponentConfig
       return self::DEFAULT_PREFIX;
     }
 
-    return (new Text($prefix))->kebabCase();
+    return (new Text($prefix))->toKebabCase();
   }
 
   public static function getOutputPath(string $workspace): string
@@ -133,7 +133,7 @@ final class WebComponentConfig
     $prefix = self::getPrefix($workspace);
     $baseName = basename(str_replace('\\', '/', $name));
 
-    return $prefix . '-' . (new Text($baseName))->kebabCase();
+    return $prefix . '-' . (new Text($baseName))->toKebabCase();
   }
 
   public static function getCacheDirectory(string $workspace): string

@@ -21,6 +21,12 @@ final readonly class SelectedApiExport
     public string $contents,
   ) {}
 
+  public static function parseJson(string $json, ApiFormat $format): self
+  {
+    return static::fromJson($json, $format);
+  }
+
+  /** @deprecated Use parseJson(). Scheduled for removal in 0.13.0. */
   public static function fromJson(string $json, ApiFormat $format): self
   {
     if (strlen($json) > self::MAX_ENVELOPE_BYTES) {

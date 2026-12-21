@@ -73,7 +73,7 @@ final class WebComponentBuilder
       $jobs = [];
       foreach ($plan as $item) {
         $group = $item['group'];
-        if ($this->writeEntryFile($group->entryFilename(), $item['components']) === false) {
+        if ($this->writeEntryFile($group->getEntryFilename(), $item['components']) === false) {
           return Command::FAILURE;
         }
         $output = Path::join($projectRoot, $group->output);
@@ -83,9 +83,9 @@ final class WebComponentBuilder
         if (!$watch && $group->name === null && $item['components'] === []) {
           return $this->writeManifest($item, verifyOutputs: false) ? Command::SUCCESS : Command::FAILURE;
         }
-        $jobs[] = ['entry' => $group->entryFilename(), 'output' => $output, 'metafile' => $group->metafileFilename()];
+        $jobs[] = ['entry' => $group->getEntryFilename(), 'output' => $output, 'metafile' => $group->getMetafileFilename()];
         if (!$watch) {
-          $status = $this->runner->build($group->entryFilename(), $output, metafile: $group->metafileFilename(),
+          $status = $this->runner->build($group->getEntryFilename(), $output, metafile: $group->getMetafileFilename(),
             workingDirectory: $projectRoot);
           if ($status !== Command::SUCCESS || !$this->writeManifest($item)) {
             return $status === Command::SUCCESS ? Command::FAILURE : $status;
@@ -108,7 +108,7 @@ final class WebComponentBuilder
                 if (WebComponentGroupResolver::contains($source, $directory)
                   || WebComponentGroupResolver::contains($directory, $source)) {
                   $item['components'] = $this->scanGroup($projectRoot, $item['group']);
-                  if ($this->writeEntryFile($item['group']->entryFilename(), $item['components']) === false) {
+                  if ($this->writeEntryFile($item['group']->getEntryFilename(), $item['components']) === false) {
                     throw new \RuntimeException('Failed to update Web Component entry.');
                   }
                   break 2;
@@ -162,7 +162,7 @@ final class WebComponentBuilder
   /** @param array{group: WebComponentGroup, components: array<int, array{tag: string}>} $item */
   private function writeManifest(array $item, bool $verifyOutputs = true): bool
   {
-    $metafile = $item['group']->metafileFilename();
+    $metafile = $item['group']->getMetafileFilename();
     if ($verifyOutputs) {
       $metadata = is_file($metafile) ? json_decode(file_get_contents($metafile) ?: '', true) : null;
       if (!is_array($metadata) || !is_array($metadata['inputs'] ?? null) || !is_array($metadata['outputs'] ?? null)) {
@@ -203,7 +203,7 @@ final class WebComponentBuilder
         throw new \RuntimeException('Failed to remove the group stylesheet no longer emitted by esbuild.');
       }
     }
-    $filename = $item['group']->manifestFilename();
+    $filename = $item['group']->getManifestFilename();
     $contents = (new WebComponentManifest(array_column($item['components'], 'tag')))->toJson();
     if ((!is_file($filename) || file_get_contents($filename) !== $contents)
       && file_put_contents($filename, $contents) === false) {

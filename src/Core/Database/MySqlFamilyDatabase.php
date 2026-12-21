@@ -214,7 +214,7 @@ abstract class MySqlFamilyDatabase extends PDO implements SQLDatabaseConnectionI
     }
 
     try {
-      return $dbConfig->sqlConnection();
+      return $dbConfig->getSqlConnectionOptions();
     } catch (\InvalidArgumentException|RuntimeException $error) {
       $output->writeln('<error>' . $error->getMessage() . '</error>');
       return null;

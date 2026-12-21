@@ -52,6 +52,12 @@ class ComposerManifest
     return SourceLayout::load($workspace, namespaceFallback: $fallback)->namespace;
   }
 
+  public static function resolveVendorDirectory(string $workspace): string
+  {
+    return static::vendorDirectory($workspace);
+  }
+
+  /** @deprecated Use resolveVendorDirectory(). Scheduled for removal in 0.13.0. */
   public static function vendorDirectory(string $workspace): string
   {
     $workspace = realpath($workspace) ?: Path::normalize($workspace);
@@ -77,9 +83,15 @@ class ComposerManifest
     return $directory;
   }
 
+  public static function resolveAutoloadFile(string $workspace): string
+  {
+    return static::autoloadFile($workspace);
+  }
+
+  /** @deprecated Use resolveAutoloadFile(). Scheduled for removal in 0.13.0. */
   public static function autoloadFile(string $workspace): string
   {
-    return Path::join(self::vendorDirectory($workspace), 'autoload.php');
+    return Path::join(self::resolveVendorDirectory($workspace), 'autoload.php');
   }
 
   /**

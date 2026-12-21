@@ -26,22 +26,22 @@ final class ReleaseInventoryValidator
     try {
       [$inventory, $inventoryHash, $modulesHash, $canonical] = $this->readInventory($inventoryPath, $modulesPath, $issues);
       if ($evidencePath === null) {
-        $issues[] = self::issue('missing-evidence', 'evidence', 'Generated source, dependency, package and Website evidence is required.');
+        $issues[] = self::createIssue('missing-evidence', 'evidence', 'Generated source, dependency, package and Website evidence is required.');
       } else {
         [$evidence] = $this->read($evidencePath);
         (new ReleaseEvidenceValidator())->validate($inventory, $stage, $inventoryHash, $modulesHash, $canonical, $evidence, $issues);
         if ($stage === ReleaseStage::Publish) {
           if ($websiteManifestPath === null || $websiteLockPath === null) {
-            $issues[] = self::issue('website-dependencies', 'website', 'Publish verification requires explicit actual Website manifest and lock files.');
+            $issues[] = self::createIssue('website-dependencies', 'website', 'Publish verification requires explicit actual Website manifest and lock files.');
           } else {
             $website = self::map($evidence['website'] ?? null);
             $consumers = self::map($canonical['consumers']);
-            $this->websiteDependencies($inventory, ComposerObservation::fromFiles($websiteManifestPath, $websiteLockPath), array_key_first($consumers), $website['sourceSha'] ?? null, $website['composerLockSha256'] ?? null, $issues);
+            $this->websiteDependencies($inventory, ComposerObservation::loadFromFiles($websiteManifestPath, $websiteLockPath), array_key_first($consumers), $website['sourceSha'] ?? null, $website['composerLockSha256'] ?? null, $issues);
           }
         }
       }
     } catch (RuntimeException | JsonException $error) {
-      $issues[] = self::issue('invalid-input', 'inputs', $error->getMessage());
+      $issues[] = self::createIssue('invalid-input', 'inputs', $error->getMessage());
     }
     return new ReleaseValidationResult($stage, $inventory, $inventoryHash, $modulesHash, $issues);
   }
@@ -50,28 +50,28 @@ final class ReleaseInventoryValidator
   private function websiteDependencies(ReleaseInventory $inventory, ComposerObservation $observation, ?string $consumer, mixed $sourceSha, mixed $lockHash, array &$issues): void
   {
     if ($observation->name !== $consumer || $observation->sourceSha !== $sourceSha || $observation->lockSha256 !== $lockHash || !isset($observation->versions[ReleaseInventory::CORE_PACKAGE], $observation->require[ReleaseInventory::CORE_PACKAGE])) {
-      $issues[] = self::issue('website-dependencies', 'website', 'The actual Website package and runtime Core dependency must match its recorded lock identity.');
+      $issues[] = self::createIssue('website-dependencies', 'website', 'The actual Website package and runtime Core dependency must match its recorded lock identity.');
     }
     foreach ($observation->versions as $name => $version) {
-      $plan = $inventory->releasedPackages()[$name] ?? null;
-      if ($plan === null || !self::versionAllowed($version, $plan['installConstraint'])) {
-        $issues[] = self::issue('website-dependencies', 'website.lock.' . $name, 'Actual Website locked stable versions must satisfy the reviewed compatibility envelope.');
+      $plan = $inventory->getReleasedPackages()[$name] ?? null;
+      if ($plan === null || !self::allowsVersion($version, $plan['installConstraint'])) {
+        $issues[] = self::createIssue('website-dependencies', 'website.lock.' . $name, 'Actual Website locked stable versions must satisfy the reviewed compatibility envelope.');
       }
     }
     foreach (['require' => $observation->require, 'require-dev' => $observation->requireDev] as $section => $requirements) {
       foreach ($requirements as $name => $constraint) {
         if (!str_starts_with($name, 'assegaiphp/')) { continue; }
-        $plan = $inventory->releasedPackages()[$name] ?? null;
+        $plan = $inventory->getReleasedPackages()[$name] ?? null;
         $line = $inventory->packageReleaseLines[$name] ?? null;
         if ($plan === null || $line === null || !is_string($constraint) || !isset($observation->versions[$name])) {
-          $issues[] = self::issue('website-dependencies', 'website.' . $section . '.' . $name, 'Website first-party requirements must identify released, actually locked modules.');
+          $issues[] = self::createIssue('website-dependencies', 'website.' . $section . '.' . $name, 'Website first-party requirements must identify released, actually locked modules.');
           continue;
         }
-        foreach (self::rangeIssues($constraint) as $message) {
-          $issues[] = self::issue('website-dependencies', 'website.' . $section . '.' . $name, $message);
+        foreach (self::findRangeIssues($constraint) as $message) {
+          $issues[] = self::createIssue('website-dependencies', 'website.' . $section . '.' . $name, $message);
         }
-        if (!self::versionAllowed($observation->versions[$name], $constraint)) {
-          $issues[] = self::issue('website-dependencies', 'website.' . $section . '.' . $name, 'The actual locked version must also satisfy its actual Website requirement.');
+        if (!self::allowsVersion($observation->versions[$name], $constraint)) {
+          $issues[] = self::createIssue('website-dependencies', 'website.' . $section . '.' . $name, 'The actual locked version must also satisfy its actual Website requirement.');
         }
       }
     }
@@ -106,10 +106,10 @@ final class ReleaseInventoryValidator
       $owner = [];
       if ($evidencePath !== null) {
         [$owner] = $this->read($evidencePath);
-        $checkout = SourceCheckout::at(dirname($manifestPath));
+        $checkout = SourceCheckout::openAt(dirname($manifestPath));
         if (($owner['schema'] ?? null) !== 2 || ($owner['purpose'] ?? null) !== $purpose->value
           || ($owner['package'] ?? null) !== ($manifest['name'] ?? null) || ($owner['manifestSha256'] ?? null) !== $manifestHash
-          || ($owner['sourceSha'] ?? null) !== $checkout->head() || !$checkout->isClean()) {
+          || ($owner['sourceSha'] ?? null) !== $checkout->readHeadCommit() || !$checkout->isClean()) {
           throw new RuntimeException('Owner support evidence must bind this purpose and the actual clean consumer source/manifest.');
         }
         $checkout->verifyFiles($owner['sourceSha'], [$manifestPath]);
@@ -119,12 +119,12 @@ final class ReleaseInventoryValidator
         throw new RuntimeException('The manifest must identify a canonical planned module.');
       }
       if ($purpose === ReleasePurpose::CurrentTrain && array_key_exists('version', $manifest) && !self::versionsMatch($manifest['version'], $inventory->packages[$name]['version'])) {
-        $issues[] = self::issue('manifest-version', 'version', 'An explicit manifest version must match the reviewed target version.');
+        $issues[] = self::createIssue('manifest-version', 'version', 'An explicit manifest version must match the reviewed target version.');
       }
       $moduleLine = $inventory->packageReleaseLines[$name];
       if ($purpose === ReleasePurpose::ModuleRelease && array_key_exists('version', $manifest)
         && !self::isStablePatchOnLine($manifest['version'], $moduleLine)) {
-        $issues[] = self::issue('manifest-version', 'version', 'An explicit manifest version must be a stable version on the module release line.');
+        $issues[] = self::createIssue('manifest-version', 'version', 'An explicit manifest version must be a stable version on the module release line.');
       }
       if ($reference !== null) {
         if (strlen($reference) > 1024 || preg_match('~\Arefs/(?:heads|tags|pull)/[A-Za-z0-9][A-Za-z0-9._/-]*\z~', $reference) !== 1) {
@@ -136,16 +136,16 @@ final class ReleaseInventoryValidator
           default => null,
         };
         if ($version !== null && $inventory->publication[$name] !== ModulePublication::Released) {
-          $issues[] = self::issue('unreleased-publication', 'reference', 'An unreleased module must be promoted through canonical lifecycle review before a release branch or version tag can pass.');
+          $issues[] = self::createIssue('unreleased-publication', 'reference', 'An unreleased module must be promoted through canonical lifecycle review before a release branch or version tag can pass.');
         }
         if ($purpose === ReleasePurpose::CurrentTrain && $version !== null && !self::versionsMatch($version, $inventory->packages[$name]['version'])) {
-          $issues[] = self::issue('release-reference', 'reference', 'The actual release branch or version tag must match this module’s reviewed planned version.');
+          $issues[] = self::createIssue('release-reference', 'reference', 'The actual release branch or version tag must match this module’s reviewed planned version.');
         }
         if ($purpose === ReleasePurpose::ModuleRelease && $version !== null) {
           if (!self::isStablePatchOnLine($version, $moduleLine)) {
-            $issues[] = self::issue('release-reference', 'reference', 'The actual release branch or tag must identify a stable version on the module release line.');
+            $issues[] = self::createIssue('release-reference', 'reference', 'The actual release branch or tag must identify a stable version on the module release line.');
           } elseif (array_key_exists('version', $manifest) && !self::versionsMatch($manifest['version'], $version)) {
-            $issues[] = self::issue('manifest-version', 'version', 'An explicit manifest version must agree with the release branch or tag.');
+            $issues[] = self::createIssue('manifest-version', 'version', 'An explicit manifest version must agree with the release branch or tag.');
           }
         }
       }
@@ -156,27 +156,27 @@ final class ReleaseInventoryValidator
           $line = $inventory->packageReleaseLines[$dependency] ?? null;
           if ($plan === null || $line === null || !is_string($constraint)
             || ($inventory->publication[$name] === ModulePublication::Released && $inventory->publication[$dependency] !== ModulePublication::Released)) {
-            $issues[] = self::issue('manifest-dependency', $section . '.' . $dependency, 'The dependency must identify an allowed canonical module and constraint.');
+            $issues[] = self::createIssue('manifest-dependency', $section . '.' . $dependency, 'The dependency must identify an allowed canonical module and constraint.');
             continue;
           }
-          $messages = self::rangeIssues($constraint);
-          if ($purpose === ReleasePurpose::CurrentTrain && !self::versionAllowed($plan['version'], $constraint)) {
+          $messages = self::findRangeIssues($constraint);
+          if ($purpose === ReleasePurpose::CurrentTrain && !self::allowsVersion($plan['version'], $constraint)) {
             $messages[] = 'Current-train qualification requires acceptance of the exact planned dependency artifact.';
           }
           if ($evidencePath !== null) {
             $sections = isset($owner['dependencySupport']) ? self::map($owner['dependencySupport']) : [];
             $providers = isset($sections[$section]) ? self::map($sections[$section]) : [];
             $support = $providers[$dependency] ?? null;
-            $messages = [...$messages, ...DependencySupport::issues($constraint,
+            $messages = [...$messages, ...DependencySupport::findIssues($constraint,
               $purpose === ReleasePurpose::CurrentTrain ? $plan['installConstraint'] : null, $support)];
           }
           foreach ($messages as $message) {
-            $issues[] = self::issue('manifest-dependency', $section . '.' . $dependency, $message);
+            $issues[] = self::createIssue('manifest-dependency', $section . '.' . $dependency, $message);
           }
         }
       }
     } catch (RuntimeException | JsonException $error) {
-      $issues[] = self::issue('invalid-input', 'inputs', $error->getMessage());
+      $issues[] = self::createIssue('invalid-input', 'inputs', $error->getMessage());
     }
     $structural = $purpose !== ReleasePurpose::PublishedCompatibility;
     $status = $structural ? 'passed' : ($evidencePath === null ? 'observed' : 'compatible');
@@ -196,10 +196,10 @@ final class ReleaseInventoryValidator
     $definition = $this->modules($canonical);
     $inventory = $this->inventory($data, $definition['releaseLines'], $definition['publication']);
     foreach (array_diff(array_keys($definition['modules']), array_keys($inventory->packages)) as $name) {
-      $issues[] = self::issue('missing-module', 'packages.' . $name, 'Every canonical module requires a release plan.');
+      $issues[] = self::createIssue('missing-module', 'packages.' . $name, 'Every canonical module requires a release plan.');
     }
     foreach (array_diff(array_keys($inventory->packages), array_keys($definition['modules'])) as $name) {
-      $issues[] = self::issue('unknown-module', 'packages.' . $name, 'The plan contains an unknown, retired or consumer package.');
+      $issues[] = self::createIssue('unknown-module', 'packages.' . $name, 'The plan contains an unknown, retired or consumer package.');
     }
     $this->constraints($inventory, $issues);
     return [$inventory, $inventoryHash, $modulesHash, $canonical];
@@ -227,7 +227,7 @@ final class ReleaseInventoryValidator
    */
   private function modules(array $data): array
   {
-    self::keys($data, ['schema', 'releaseLines', 'modules', 'consumers', 'retired']);
+    self::assertKeys($data, ['schema', 'releaseLines', 'modules', 'consumers', 'retired']);
     if ($data['schema'] !== 1) {
       throw new RuntimeException('Unsupported canonical module schema.');
     }
@@ -244,7 +244,7 @@ final class ReleaseInventoryValidator
       foreach ($entries as $name => $value) {
         self::packageName($name);
         $entry = self::map($value);
-        self::keys($entry, $role === 'modules' ? ['repository', 'directory', 'kind', 'versioning', 'publication'] : ['repository', 'directory', 'kind']);
+        self::assertKeys($entry, $role === 'modules' ? ['repository', 'directory', 'kind', 'versioning', 'publication'] : ['repository', 'directory', 'kind']);
         if (!is_string($entry['repository']) || preg_match('~\Aassegaiphp/[a-z0-9][a-z0-9._-]*\z~', $entry['repository']) !== 1
           || !is_string($entry['directory']) || preg_match('/\A[a-z0-9][a-z0-9._-]*\z/', $entry['directory']) !== 1
           || !in_array($entry['kind'], $role === 'modules' ? ['library', 'project'] : ['website'], true)) {
@@ -266,7 +266,7 @@ final class ReleaseInventoryValidator
     foreach ($retired as $name => $value) {
       self::packageName($name);
       $entry = self::map($value);
-      self::keys($entry, ['reason']);
+      self::assertKeys($entry, ['reason']);
       if (!in_array($entry['reason'], ['obsolete', 'abandoned'], true)) {
         throw new RuntimeException('Retired packages require an explicit classification.');
       }
@@ -314,7 +314,7 @@ final class ReleaseInventoryValidator
    */
   private function inventory(array $data, array $releaseLines, array $publication): ReleaseInventory
   {
-    self::keys($data, ['schema', 'releaseLine', 'packages', 'website']);
+    self::assertKeys($data, ['schema', 'releaseLine', 'packages', 'website']);
     if ($data['schema'] !== 1 || !is_string($data['releaseLine']) || preg_match(self::LINE, $data['releaseLine']) !== 1) {
       throw new RuntimeException('A release inventory requires schema 1 and an agreed canonical major.minor line.');
     }
@@ -325,7 +325,7 @@ final class ReleaseInventoryValidator
     foreach (self::map($data['packages']) as $name => $value) {
       self::packageName($name);
       $entry = self::map($value);
-      self::keys($entry, ['version', 'installConstraint']);
+      self::assertKeys($entry, ['version', 'installConstraint']);
       if (!self::text($entry['version'], 128) || !self::text($entry['installConstraint'], 1024)) {
         throw new RuntimeException('Each planned package requires an exact version and install constraint.');
       }
@@ -335,7 +335,7 @@ final class ReleaseInventoryValidator
       throw new RuntimeException('The release package plan must be nonempty and bounded.');
     }
     $website = self::map($data['website']);
-    self::keys($website, ['documentationVersion', 'previousDocumentationVersion', 'articlePath', 'upgradeFrom', 'upgradeTo', 'archives']);
+    self::assertKeys($website, ['documentationVersion', 'previousDocumentationVersion', 'articlePath', 'upgradeFrom', 'upgradeTo', 'archives']);
     foreach (['documentationVersion', 'previousDocumentationVersion', 'articlePath', 'upgradeFrom', 'upgradeTo'] as $key) {
       if (!self::text($website[$key], 1024)) {
         throw new RuntimeException('Website requirements must be explicit bounded strings.');
@@ -368,20 +368,29 @@ final class ReleaseInventoryValidator
   private function constraints(ReleaseInventory $inventory, array &$issues): void
   {
     if (!class_exists(VersionParser::class) || !class_exists(Intervals::class)) {
-      $issues[] = self::issue('constraint-support-unavailable', 'packages', 'Composer semver is required to verify version stability and range containment.');
+      $issues[] = self::createIssue('constraint-support-unavailable', 'packages', 'Composer semver is required to verify version stability and range containment.');
       return;
     }
     foreach ($inventory->packages as $name => $package) {
       $line = $inventory->packageReleaseLines[$name] ?? null;
       if ($line === null) { continue; }
-      foreach (self::constraintIssues($package['version'], $package['installConstraint'], $line) as $message) {
-        $issues[] = self::issue('release-line', 'packages.' . $name, $message);
+      foreach (self::findConstraintIssues($package['version'], $package['installConstraint'], $line) as $message) {
+        $issues[] = self::createIssue('release-line', 'packages.' . $name, $message);
       }
     }
   }
 
   /** Uses Composer's parser for both exact labels (including two-part tags) and complete constraint sets.
    * @return list<string>
+   */
+  public static function findConstraintIssues(string $version, string $constraint, string $releaseLine): array
+  {
+    return static::constraintIssues($version, $constraint, $releaseLine);
+  }
+
+  /** Uses Composer's parser for both exact labels (including two-part tags) and complete constraint sets.
+   * @return list<string>
+   * @deprecated Use findConstraintIssues(). Scheduled for removal in 0.13.0.
    */
   public static function constraintIssues(string $version, string $constraint, string $releaseLine): array
   {
@@ -414,6 +423,14 @@ final class ReleaseInventoryValidator
   }
 
   /** @return list<string> */
+  public static function findSubsetIssues(string $constraint, string $envelope): array
+  {
+    return static::subsetIssues($constraint, $envelope);
+  }
+
+  /** @return list<string>
+   * @deprecated Use findSubsetIssues(). Scheduled for removal in 0.13.0.
+   */
   public static function subsetIssues(string $constraint, string $envelope): array
   {
     if (!class_exists(VersionParser::class) || !class_exists(Intervals::class)) {
@@ -433,6 +450,12 @@ final class ReleaseInventoryValidator
       && preg_match('/\Av?' . preg_quote($line, '/') . '\.(?:0|[1-9][0-9]{0,8})\z/', $version) === 1;
   }
 
+  public static function allowsVersion(mixed $version, string $constraint): bool
+  {
+    return static::versionAllowed($version, $constraint);
+  }
+
+  /** @deprecated Use allowsVersion(). Scheduled for removal in 0.13.0. */
   public static function versionAllowed(mixed $version, string $constraint): bool
   {
     if (!is_string($version) || !class_exists(VersionParser::class) || !class_exists(Intervals::class)) { return false; }
@@ -445,6 +468,14 @@ final class ReleaseInventoryValidator
   }
 
   /** @return list<string> */
+  public static function findRangeIssues(string $constraint): array
+  {
+    return static::rangeIssues($constraint);
+  }
+
+  /** @return list<string>
+   * @deprecated Use findRangeIssues(). Scheduled for removal in 0.13.0.
+   */
   public static function rangeIssues(string $constraint): array
   {
     try { self::numericRange($constraint); return []; }
@@ -489,6 +520,15 @@ final class ReleaseInventoryValidator
   /** @param array<string, mixed> $data
    * @param list<string> $keys
    */
+  public static function assertKeys(array $data, array $keys): void
+  {
+    static::keys($data, $keys);
+  }
+
+  /** @param array<string, mixed> $data
+   * @param list<string> $keys
+   * @deprecated Use assertKeys(). Scheduled for removal in 0.13.0.
+   */
   public static function keys(array $data, array $keys): void
   {
     if (count($data) !== count($keys) || array_diff(array_keys($data), $keys)) {
@@ -514,6 +554,14 @@ final class ReleaseInventoryValidator
   }
 
   /** @return array{code: string, path: string, message: string} */
+  public static function createIssue(string $code, string $path, string $message): array
+  {
+    return static::issue($code, $path, $message);
+  }
+
+  /** @return array{code: string, path: string, message: string}
+   * @deprecated Use createIssue(). Scheduled for removal in 0.13.0.
+   */
   public static function issue(string $code, string $path, string $message): array
   {
     return ['code' => $code, 'path' => $path, 'message' => $message];

@@ -17,7 +17,7 @@ class InstalledPackageExtensionLoader
    */
   public static function load(string $workspace, bool $requireAutoload = true): array
   {
-    $vendorPath = ComposerManifest::vendorDirectory($workspace);
+    $vendorPath = ComposerManifest::resolveVendorDirectory($workspace);
 
     if (!is_dir($vendorPath)) {
       return [];

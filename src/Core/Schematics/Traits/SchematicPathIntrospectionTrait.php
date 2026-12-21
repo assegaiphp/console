@@ -22,7 +22,7 @@ trait SchematicPathIntrospectionTrait
     $prefix = $this->prefix ? $this->prefix . '-' : '';
     $suffix = $this->suffix ? '-' . $this->suffix : '';
 
-    return (new Text($prefix . $this->name . $suffix))->pascalCase();
+    return (new Text($prefix . $this->name . $suffix))->toPascalCase();
   }
 
   /**
@@ -32,7 +32,7 @@ trait SchematicPathIntrospectionTrait
    */
   protected function getFilePath(): string
   {
-    return $this->getSourceLayout()->outputPath($this->getRelativeFilename());
+    return $this->getSourceLayout()->resolveOutputPath($this->getRelativeFilename());
   }
 
   /**
@@ -42,7 +42,7 @@ trait SchematicPathIntrospectionTrait
    */
   protected function getFileName(): string
   {
-    return $this->getClassName() . $this->getSourceLayout()->language->extension();
+    return $this->getClassName() . $this->getSourceLayout()->language->getExtension();
   }
 
   /**
@@ -61,7 +61,7 @@ trait SchematicPathIntrospectionTrait
     if ($this->subdirectory) {
       $tokens = explode('/', $this->subdirectory);
       foreach ($tokens as $token) {
-        $tail = Path::join($tail, (new Text($token))->pascalCase());
+        $tail = Path::join($tail, (new Text($token))->toPascalCase());
       }
     }
 
@@ -93,7 +93,7 @@ trait SchematicPathIntrospectionTrait
     if ($this->subdirectory) {
       $tokens = explode('/', $this->subdirectory);
       foreach ($tokens as $token) {
-        $namespaceSuffix .= '\\' . (new Text($token))->pascalCase();
+        $namespaceSuffix .= '\\' . (new Text($token))->toPascalCase();
       }
     }
 

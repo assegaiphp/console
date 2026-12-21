@@ -22,6 +22,14 @@ final readonly class CompiledTestOptions
   }
 
   /** @return non-empty-list<string> */
+  public function buildArguments(): array
+  {
+    return $this->arguments();
+  }
+
+  /** @return non-empty-list<string>
+   * @deprecated Use buildArguments(). Scheduled for removal in 0.13.0.
+   */
   public function arguments(): array
   {
     $arguments = ['--environment=' . $this->paths->environment, '--composer=' . $this->paths->composer];

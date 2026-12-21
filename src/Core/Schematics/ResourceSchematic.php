@@ -33,7 +33,7 @@ class ResourceSchematic extends AbstractDirectorySchematic
   #[Override]
   protected function getModuleUpdates(): array
   {
-    $moduleName = $this->nameText->pascalCase() . 'Module';
+    $moduleName = $this->nameText->toPascalCase() . 'Module';
 
     return [
       'use' => [$this->getGeneratedNamespace() . '\\' . $moduleName],

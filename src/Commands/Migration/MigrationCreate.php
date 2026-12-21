@@ -134,6 +134,6 @@ class MigrationCreate extends Command
   {
     $timestamp = date('YmdHis');
     $name = new Text($name);
-    return $timestamp . '_' . $name->snakeCase();
+    return $timestamp . '_' . $name->toSnakeCase();
   }
 }

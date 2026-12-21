@@ -86,6 +86,14 @@ final class SourceLayout
   }
 
   /** Reject escapes and linked ancestors before creating authored files. */
+  public function resolveDestination(string $relativePath): string
+  {
+    return $this->destination($relativePath);
+  }
+
+  /** Reject escapes and linked ancestors before creating authored files.
+   * @deprecated Use resolveDestination(). Scheduled for removal in 0.13.0.
+   */
   public function destination(string $relativePath): string
   {
     self::validateRelativePath($relativePath);
@@ -99,9 +107,15 @@ final class SourceLayout
     return $path;
   }
 
+  public function resolveOutputPath(string $relativePath): string
+  {
+    return $this->outputPath($relativePath);
+  }
+
+  /** @deprecated Use resolveOutputPath(). Scheduled for removal in 0.13.0. */
   public function outputPath(string $relativePath): string
   {
-    $path = $this->destination($relativePath);
+    $path = $this->resolveDestination($relativePath);
     $extension = pathinfo($path, PATHINFO_EXTENSION);
     if (in_array($extension, ['php', 'ppphp'], true)) {
       $alternative = substr($path, 0, -strlen($extension)) . ($extension === 'php' ? 'ppphp' : 'php');
@@ -113,6 +127,14 @@ final class SourceLayout
   }
 
   /** Resolve an authored class without consulting projected runtime autoloading. */
+  public function findClassFile(string $class): ?string
+  {
+    return $this->classFile($class);
+  }
+
+  /** Resolve an authored class without consulting projected runtime autoloading.
+   * @deprecated Use findClassFile(). Scheduled for removal in 0.13.0.
+   */
   public function classFile(string $class): ?string
   {
     $prefix = $this->namespace . '\\';
@@ -128,7 +150,7 @@ final class SourceLayout
     self::validateRelativePath($relativeName);
     $matches = [];
     foreach (['.php', '.ppphp'] as $extension) {
-      $candidate = $this->destination($this->sourceRoot . '/' . $relativeName . $extension);
+      $candidate = $this->resolveDestination($this->sourceRoot . '/' . $relativeName . $extension);
       if (is_file($candidate)) {
         $matches[] = $candidate;
       }
@@ -139,6 +161,12 @@ final class SourceLayout
     return $matches[0] ?? null;
   }
 
+  public function findNearestModule(string $directory, ?string $exclude = null): ?string
+  {
+    return $this->nearestModule($directory, $exclude);
+  }
+
+  /** @deprecated Use findNearestModule(). Scheduled for removal in 0.13.0. */
   public function nearestModule(string $directory, ?string $exclude = null): ?string
   {
     $root = $this->sourceDirectory;

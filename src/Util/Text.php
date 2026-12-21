@@ -27,6 +27,17 @@ class Text implements Stringable
    *
    * @return int The length of the text.
    */
+  public function getLength(): int
+  {
+    return $this->length();
+  }
+
+  /**
+   * Returns the length of the text.
+   *
+   * @return int The length of the text.
+   * @deprecated Use getLength(). Scheduled for removal in 0.13.0.
+   */
   public function length(): int
   {
     return strlen($this->value);
@@ -37,6 +48,18 @@ class Text implements Stringable
    *
    * @param int $index The index of the character.
    * @return string|null The character at the specified index.
+   */
+  public function getCharacterAt(int $index): ?string
+  {
+    return $this->charAt($index);
+  }
+
+  /**
+   * Returns the character at the specified index.
+   *
+   * @param int $index The index of the character.
+   * @return string|null The character at the specified index.
+   * @deprecated Use getCharacterAt(). Scheduled for removal in 0.13.0.
    */
   public function charAt(int $index): ?string
   {
@@ -50,6 +73,20 @@ class Text implements Stringable
    * @param int $offset The offset. Default is 0.
    * @param int|null $length The length. Default is null.
    * @return string
+   */
+  public function extractSubstring(Text|string $text, int $offset = 0, ?int $length = null): string
+  {
+    return $this->substring($text, $offset, $length);
+  }
+
+  /**
+   * Returns the substring of the text.
+   *
+   * @param Text|string $text The text to get the substring from.
+   * @param int $offset The offset. Default is 0.
+   * @param int|null $length The length. Default is null.
+   * @return string
+   * @deprecated Use extractSubstring(). Scheduled for removal in 0.13.0.
    */
   public function substring(Text|string $text, int $offset = 0, ?int $length = null): string
   {
@@ -115,6 +152,19 @@ class Text implements Stringable
    * @param int $offset The offset. Default is 0.
    * @return false|int The index of the text, or false if not found.
    */
+  public function findFirstIndexOf(Text|string $text, int $offset = 0): false|int
+  {
+    return $this->indexOf($text, $offset);
+  }
+
+  /**
+   * Finds the index of the given text.
+   *
+   * @param Text|string $text The text to find.
+   * @param int $offset The offset. Default is 0.
+   * @return false|int The index of the text, or false if not found.
+   * @deprecated Use findFirstIndexOf(). Scheduled for removal in 0.13.0.
+   */
   public function indexOf(Text|string $text, int $offset = 0): false|int
   {
     return strpos($this->value, $text, $offset);
@@ -126,6 +176,19 @@ class Text implements Stringable
    * @param Text|string $text The text to find.
    * @param int $offset The offset. Default is 0.
    * @return false|int The last index of the text. False if not found.
+   */
+  public function findLastIndexOf(Text|string $text, int $offset = 0): false|int
+  {
+    return $this->lastIndexOf($text, $offset);
+  }
+
+  /**
+   * Finds the last index of the given text.
+   *
+   * @param Text|string $text The text to find.
+   * @param int $offset The offset. Default is 0.
+   * @return false|int The last index of the text. False if not found.
+   * @deprecated Use findLastIndexOf(). Scheduled for removal in 0.13.0.
    */
   public function lastIndexOf(Text|string $text, int $offset = 0): false|int
   {
@@ -159,6 +222,18 @@ class Text implements Stringable
    * @param string $input The camel case string.
    * @return string The snake case string.
    */
+  public static function convertCamelCaseToSnakeCase(string $input): string
+  {
+    return static::camelCaseToSnakeCase($input);
+  }
+
+  /**
+   * Converts a camel case string to snake case.
+   *
+   * @param string $input The camel case string.
+   * @return string The snake case string.
+   * @deprecated Use convertCamelCaseToSnakeCase(). Scheduled for removal in 0.13.0.
+   */
   public static function camelCaseToSnakeCase(string $input): string
   {
     $length = strlen($input);
@@ -190,6 +265,18 @@ class Text implements Stringable
    * @param string $input The snake case string.
    * @return string The camel case string.
    */
+  public static function convertSnakeCaseToCamelCase(string $input): string
+  {
+    return static::snakeCaseToCamelCase($input);
+  }
+
+  /**
+   * Converts a snake case string to camel case.
+   *
+   * @param string $input The snake case string.
+   * @return string The camel case string.
+   * @deprecated Use convertSnakeCaseToCamelCase(). Scheduled for removal in 0.13.0.
+   */
   public static function snakeCaseToCamelCase(string $input): string
   {
     $replacement = str_replace('_', ' ', $input);
@@ -205,11 +292,23 @@ class Text implements Stringable
    * @param string $input The camel case string.
    * @return string The snake case string.
    */
+  public static function convertPascalCaseToSnakeCase(string $input): string
+  {
+    return static::pascalCaseToSnakeCase($input);
+  }
+
+  /**
+   * Converts a camel case string to snake case.
+   *
+   * @param string $input The camel case string.
+   * @return string The snake case string.
+   * @deprecated Use convertPascalCaseToSnakeCase(). Scheduled for removal in 0.13.0.
+   */
   public static function pascalCaseToSnakeCase(string $input): string
   {
-    $output = self::pascalCaseToCamelCase(input: $input);
+    $output = self::convertPascalCaseToCamelCase(input: $input);
 
-    return self::camelCaseToSnakeCase(input: $output);
+    return self::convertCamelCaseToSnakeCase(input: $output);
   }
 
   /**
@@ -217,6 +316,18 @@ class Text implements Stringable
    *
    * @param string $input The snake case string.
    * @return string The pascal case string.
+   */
+  public static function convertSnakeCaseToPascalCase(string $input): string
+  {
+    return static::snakeCaseToPascalCase($input);
+  }
+
+  /**
+   * Converts a snake case string to pascal case.
+   *
+   * @param string $input The snake case string.
+   * @return string The pascal case string.
+   * @deprecated Use convertSnakeCaseToPascalCase(). Scheduled for removal in 0.13.0.
    */
   public static function snakeCaseToPascalCase(string $input): string
   {
@@ -235,6 +346,18 @@ class Text implements Stringable
    * @param string $input The camel case string.
    * @return string The pascal case string.
    */
+  public static function convertPascalCaseToCamelCase(string $input): string
+  {
+    return static::pascalCaseToCamelCase($input);
+  }
+
+  /**
+   * Converts a camel case string to pascal case.
+   *
+   * @param string $input The camel case string.
+   * @return string The pascal case string.
+   * @deprecated Use convertPascalCaseToCamelCase(). Scheduled for removal in 0.13.0.
+   */
   public static function pascalCaseToCamelCase(string $input): string
   {
     return lcfirst($input);
@@ -245,6 +368,18 @@ class Text implements Stringable
    *
    * @param string $input The pascal case string.
    * @return string The snake case string.
+   */
+  public static function convertCamelCaseToPascalCase(string $input): string
+  {
+    return static::camelCaseToPascalCase($input);
+  }
+
+  /**
+   * Converts a pascal case string to snake case.
+   *
+   * @param string $input The pascal case string.
+   * @return string The snake case string.
+   * @deprecated Use convertCamelCaseToPascalCase(). Scheduled for removal in 0.13.0.
    */
   public static function camelCaseToPascalCase(string $input): string
   {
@@ -257,6 +392,18 @@ class Text implements Stringable
    * @param string $input The camel case string.
    * @return string The kebab case string.
    */
+  public static function convertKebabToSnakeCase(string $input): string
+  {
+    return static::kebabToSnakeCase($input);
+  }
+
+  /**
+   * Converts a camel case string to kebab case.
+   *
+   * @param string $input The camel case string.
+   * @return string The kebab case string.
+   * @deprecated Use convertKebabToSnakeCase(). Scheduled for removal in 0.13.0.
+   */
   public static function kebabToSnakeCase(string $input): string
   {
     return str_replace('-', '_', $input);
@@ -267,6 +414,18 @@ class Text implements Stringable
    *
    * @param string $input The kebab case string.
    * @return string The camel case string.
+   */
+  public static function convertKebabToCamelCase(string $input): string
+  {
+    return static::kebabToCamelCase($input);
+  }
+
+  /**
+   * Converts a kebab case string to camel case.
+   *
+   * @param string $input The kebab case string.
+   * @return string The camel case string.
+   * @deprecated Use convertKebabToCamelCase(). Scheduled for removal in 0.13.0.
    */
   public static function kebabToCamelCase(string $input): string
   {
@@ -293,15 +452,38 @@ class Text implements Stringable
    * @param string $input The kebab case string.
    * @return string The pascal case string.
    */
+  public static function convertKebabToPascal(string $input): string
+  {
+    return static::kebabToPascal($input);
+  }
+
+  /**
+   * Converts a kebab case string to pascal case.
+   *
+   * @param string $input The kebab case string.
+   * @return string The pascal case string.
+   * @deprecated Use convertKebabToPascal(). Scheduled for removal in 0.13.0.
+   */
   public static function kebabToPascal(string $input): string
   {
-    return ucfirst(self::kebabToCamelCase($input));
+    return ucfirst(self::convertKebabToCamelCase($input));
   }
 
   /**
    * Returns the kebab case of this text.
    *
    * @return string The kebab case of the text.
+   */
+  public function toKebabCase(): string
+  {
+    return $this->kebabCase();
+  }
+
+  /**
+   * Returns the kebab case of this text.
+   *
+   * @return string The kebab case of the text.
+   * @deprecated Use toKebabCase(). Scheduled for removal in 0.13.0.
    */
   public function kebabCase(): string
   {
@@ -326,6 +508,17 @@ class Text implements Stringable
    *
    * @return string The snake case of the word.
    */
+  public function toSnakeCase(): string
+  {
+    return $this->snakeCase();
+  }
+
+  /**
+   * Returns the snake case of the word.
+   *
+   * @return string The snake case of the word.
+   * @deprecated Use toSnakeCase(). Scheduled for removal in 0.13.0.
+   */
   public function snakeCase(): string
   {
     $tokens = preg_split('/\W/', $this->value);
@@ -349,6 +542,17 @@ class Text implements Stringable
    *
    * @return string The pascal case of the word.
    */
+  public function toPascalCase(): string
+  {
+    return $this->pascalCase();
+  }
+
+  /**
+   * Returns the pascal case of the word.
+   *
+   * @return string The pascal case of the word.
+   * @deprecated Use toPascalCase(). Scheduled for removal in 0.13.0.
+   */
   public function pascalCase(): string
   {
     $tokens = preg_split('/[\W_]/', $this->value);
@@ -370,6 +574,17 @@ class Text implements Stringable
    * Returns the title case of the word.
    *
    * @return string
+   */
+  public function toTitleCase(): string
+  {
+    return $this->titleCase();
+  }
+
+  /**
+   * Returns the title case of the word.
+   *
+   * @return string
+   * @deprecated Use toTitleCase(). Scheduled for removal in 0.13.0.
    */
   public function titleCase(): string
   {
@@ -393,15 +608,37 @@ class Text implements Stringable
    *
    * @return string The camel case of the word.
    */
+  public function toCamelCase(): string
+  {
+    return $this->camelCase();
+  }
+
+  /**
+   * Returns the camel case of the word.
+   *
+   * @return string The camel case of the word.
+   * @deprecated Use toCamelCase(). Scheduled for removal in 0.13.0.
+   */
   public function camelCase(): string
   {
-    return lcfirst($this->pascalCase());
+    return lcfirst($this->toPascalCase());
   }
 
   /**
    * Returns the sentence case of the word.
    *
    * @return string The sentence case of the word.
+   */
+  public function toSentenceCase(): string
+  {
+    return $this->sentenceCase();
+  }
+
+  /**
+   * Returns the sentence case of the word.
+   *
+   * @return string The sentence case of the word.
+   * @deprecated Use toSentenceCase(). Scheduled for removal in 0.13.0.
    */
   public function sentenceCase(): string
   {

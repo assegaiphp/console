@@ -154,7 +154,7 @@ describe('key:generate', function () {
 
   it('refuses to overwrite environment edits made while confirmation was pending', function () {
     withKeyWorkspace("APP_SECRET_KEY=before\n", null, function (string $workspace) {
-      $key = ApplicationSecretKey::forWorkspace($workspace);
+      $key = ApplicationSecretKey::createForWorkspace($workspace);
       $changed = "APP_SECRET_KEY=edited-elsewhere\n";
       file_put_contents($workspace . '/.env', $changed);
       expect(fn () => $key->generate())->toThrow(RuntimeException::class, '.env changed')

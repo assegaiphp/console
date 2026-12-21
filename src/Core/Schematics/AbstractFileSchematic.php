@@ -49,7 +49,7 @@ abstract class AbstractFileSchematic implements SchematicInterface
     protected bool $isFlat = false,
   )
   {
-    $this->properName = (new Text($this->name))->pascalCase();
+    $this->properName = (new Text($this->name))->toPascalCase();
     $this->inspector = new Inspector($this->input, $this->output);
     $this->configure();
   }

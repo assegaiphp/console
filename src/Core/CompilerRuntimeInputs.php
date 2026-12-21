@@ -25,7 +25,7 @@ final readonly class CompilerRuntimeInputs
       throw new RuntimeException('--environment requires a private existing directory and a readable private independent file within one MiB; permissions were not changed.');
     }
     if (!is_readable($composer)) throw new RuntimeException('--composer requires a readable PHP entrypoint.');
-    if (self::overlaps($secrets, $workspace) || self::overlaps($secrets, ComposerManifest::vendorDirectory($workspace))) {
+    if (self::overlaps($secrets, $workspace) || self::overlaps($secrets, ComposerManifest::resolveVendorDirectory($workspace))) {
       throw new RuntimeException('The explicit environment directory must be separate from authored files and installed dependencies.');
     }
   }

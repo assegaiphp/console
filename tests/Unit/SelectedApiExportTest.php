@@ -15,13 +15,13 @@ function selectedApiResponse(array $overrides = []): string
 }
 
 it('accepts exact selected OpenAPI bytes and retains their engine identities', function () {
-  $export = SelectedApiExport::fromJson(selectedApiResponse(), ApiFormat::OpenApi);
+  $export = SelectedApiExport::parseJson(selectedApiResponse(), ApiFormat::OpenApi);
   expect($export->format)->toBe(ApiFormat::OpenApi)->and($export->selectionIdentity)->toBe('sha256:' . str_repeat('a', 64))
     ->and($export->artifactSha256)->toBe('sha256:' . hash('sha256', $export->contents));
 });
 
 it('rejects invalid or mismatched selected export responses', function (array $overrides) {
-  expect(fn() => SelectedApiExport::fromJson(selectedApiResponse($overrides), ApiFormat::OpenApi))->toThrow(RuntimeException::class);
+  expect(fn() => SelectedApiExport::parseJson(selectedApiResponse($overrides), ApiFormat::OpenApi))->toThrow(RuntimeException::class);
 })->with([
   [['formatVersion' => 2]], [['kind' => 'prepared-api-export']], [['framework' => 'laravel']],
   [['selectionIdentity' => 'unverified']], [['readinessIdentity' => 'sha256:' . str_repeat('x', 64)]],
@@ -30,12 +30,12 @@ it('rejects invalid or mismatched selected export responses', function (array $o
 ]);
 
 it('rejects malformed JSON and oversized result contents', function () {
-  expect(fn() => SelectedApiExport::fromJson('{broken', ApiFormat::OpenApi))->toThrow(RuntimeException::class, 'invalid')
-    ->and(fn() => SelectedApiExport::fromJson(selectedApiResponse(['contents' => str_repeat('x', SelectedApiExport::MAX_CONTENT_BYTES + 1)]), ApiFormat::OpenApi))
+  expect(fn() => SelectedApiExport::parseJson('{broken', ApiFormat::OpenApi))->toThrow(RuntimeException::class, 'invalid')
+    ->and(fn() => SelectedApiExport::parseJson(selectedApiResponse(['contents' => str_repeat('x', SelectedApiExport::MAX_CONTENT_BYTES + 1)]), ApiFormat::OpenApi))
     ->toThrow(RuntimeException::class, 'bounded');
 });
 
 it('reads a derived result while keeping the original selected artifact pin', function () {
-  $export = SelectedApiExport::fromJson(selectedApiResponse(['exportFormat' => 'typescript', 'contents' => 'export const selected = true;']), ApiFormat::TypeScript);
+  $export = SelectedApiExport::parseJson(selectedApiResponse(['exportFormat' => 'typescript', 'contents' => 'export const selected = true;']), ApiFormat::TypeScript);
   expect($export->contents)->toBe('export const selected = true;')->and($export->artifactSha256)->toStartWith('sha256:');
 });

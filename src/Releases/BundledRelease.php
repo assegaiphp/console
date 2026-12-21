@@ -11,6 +11,12 @@ final class BundledRelease
 {
   private static ?ReleaseInventory $inventory = null;
 
+  public static function getInventory(): ReleaseInventory
+  {
+    return static::inventory();
+  }
+
+  /** @deprecated Use getInventory(). Scheduled for removal in 0.13.0. */
   public static function inventory(): ReleaseInventory
   {
     return self::$inventory ??= self::load(__DIR__ . '/../../meta/release');
@@ -20,7 +26,7 @@ final class BundledRelease
   {
     $reader = new ReleaseInventoryValidator();
     [$source] = $reader->read($directory . '/source.json');
-    ReleaseInventoryValidator::keys($source, ['schema', 'repository', 'sourceSha', 'canonicalModulesPath', 'inventoryPath', 'canonicalModulesSha256', 'inventorySha256']);
+    ReleaseInventoryValidator::assertKeys($source, ['schema', 'repository', 'sourceSha', 'canonicalModulesPath', 'inventoryPath', 'canonicalModulesSha256', 'inventorySha256']);
     if ($source['schema'] !== 1 || $source['repository'] !== 'assegaiphp/core'
       || !is_string($source['sourceSha']) || preg_match('/\A(?:[a-f0-9]{40}|[a-f0-9]{64})\z/', $source['sourceSha']) !== 1
       || !is_string($source['canonicalModulesPath']) || !is_string($source['inventoryPath'])

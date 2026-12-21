@@ -52,13 +52,13 @@ final class SourceCheckoutEnvironmentTest extends TestCase
 <?php
 require $argv[1];
 $gitDir = getenv('GIT_DIR');
-$source = Assegai\Console\Releases\SourceCheckout::at($argv[2]);
+$source = Assegai\Console\Releases\SourceCheckout::openAt($argv[2]);
 $source->verifyFiles($argv[3], [$argv[2] . '/nested/proof.txt']);
 $child = (new Assegai\Console\Util\ProcessRunner())->run([PHP_BINARY, '-r', 'echo getenv("GIT_DIR");'], getcwd(), timeoutSeconds: 5);
 echo json_encode([
   'hookHasGitContext' => is_string($gitDir) && $gitDir !== '',
-  'root' => $source->root, 'head' => $source->head(),
-  'contents' => $source->fileAt($argv[3], 'nested/proof.txt'), 'clean' => $source->isClean(),
+  'root' => $source->root, 'head' => $source->readHeadCommit(),
+  'contents' => $source->readFileAt($argv[3], 'nested/proof.txt'), 'clean' => $source->isClean(),
   'parentContextPreserved' => getenv('GIT_DIR') === $gitDir,
   'defaultChildContextPreserved' => $child->successful && $child->stdout === $gitDir,
 ], JSON_THROW_ON_ERROR);

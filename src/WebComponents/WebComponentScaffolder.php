@@ -93,7 +93,7 @@ final class WebComponentScaffolder
   public static function getRuntimeDirectory(string $workspace): string
   {
     $layout = SourceLayout::load($workspace);
-    return $layout->destination($layout->sourceRoot . '/WebComponents/runtime');
+    return $layout->resolveDestination($layout->sourceRoot . '/WebComponents/runtime');
   }
 
   public static function getRuntimeImportPath(string $workspace, string $componentFilename): string
@@ -108,7 +108,7 @@ final class WebComponentScaffolder
     string $runtimeImport
   ): string
   {
-    $elementName = (new Text($componentName))->pascalCase();
+    $elementName = (new Text($componentName))->toPascalCase();
     $escapedDisplayName = addslashes($displayName);
 
     return <<<TS

@@ -18,7 +18,7 @@ class WebComponentSchematic extends AbstractFileSchematic
   protected function getContent(): string
   {
     $tagName = WebComponentConfig::makeSelector($this->path, $this->name);
-    $componentName = (new Text($this->name))->pascalCase();
+    $componentName = (new Text($this->name))->toPascalCase();
     $filename = $this->getFilePath();
     $runtimeImport = WebComponentScaffolder::getRuntimeImportPath($this->path, $filename);
 
@@ -27,7 +27,7 @@ class WebComponentSchematic extends AbstractFileSchematic
 
   protected function getFileName(): string
   {
-    return (new Text($this->name))->pascalCase() . 'Component.wc.ts';
+    return (new Text($this->name))->toPascalCase() . 'Component.wc.ts';
   }
 
   protected function getRelativeFilename(): string
@@ -36,11 +36,11 @@ class WebComponentSchematic extends AbstractFileSchematic
 
     if ($this->subdirectory) {
       foreach (array_filter(explode('/', $this->subdirectory)) as $segment) {
-        $segments[] = (new Text($segment))->pascalCase();
+        $segments[] = (new Text($segment))->toPascalCase();
       }
     }
 
-    $segments[] = (new Text($this->name))->pascalCase();
+    $segments[] = (new Text($this->name))->toPascalCase();
     $segments[] = $this->getFileName();
 
     return Path::join(...$segments);

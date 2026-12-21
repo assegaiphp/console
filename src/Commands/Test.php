@@ -87,7 +87,7 @@ class Test extends Command
         $this->readLimit($input->getOption('test-timeout'), 'test-timeout'));
       $entrypoint = realpath(__DIR__ . '/../../bin/assegai');
       if ($entrypoint === false) throw new RuntimeException('Cannot identify this Console installation.');
-      $command = (new ProjectCompiler($compiler))->testCommand($options, $entrypoint);
+      $command = (new ProjectCompiler($compiler))->buildTestCommand($options, $entrypoint);
       return $this->runCompilerSession($command, $options->paths->workspace);
     } catch (RuntimeException $error) {
       $output->writeln('<error>' . $error->getMessage() . '</error>');

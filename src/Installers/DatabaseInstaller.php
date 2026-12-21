@@ -197,7 +197,7 @@ class DatabaseInstaller extends AbstractInstaller
             return Command::SUCCESS;
         }
 
-        $userServiceName = trim((string) $this->prompts->text(
+        $userServiceName = trim((string) $this->prompts->promptForText(
             "What is the name of the users' resource?",
             'Users'
         ));
@@ -261,9 +261,9 @@ class DatabaseInstaller extends AbstractInstaller
     protected function buildUserEntityClassConstant(): string
     {
         $workspaceNamespace = $this->resolveWorkspaceNamespace();
-        $resourceNamespace = (new Text($this->userResourceName))->pascalCase();
+        $resourceNamespace = (new Text($this->userResourceName))->toPascalCase();
         $entityClassName = (new Text($this->userResourceName))->getSingularForm();
-        $entityClassName = (new Text($entityClassName))->pascalCase() . 'Entity';
+        $entityClassName = (new Text($entityClassName))->toPascalCase() . 'Entity';
 
         return sprintf('%s\\%s\\Entities\\%s::class', $workspaceNamespace, $resourceNamespace, $entityClassName);
     }
@@ -319,7 +319,7 @@ class DatabaseInstaller extends AbstractInstaller
             $composerConfig = ComposerManifest::ensureRecommendedRequirement(
                 $composerConfig,
                 PACKAGE_NAME_ORM,
-                FirstPartyPackageCatalog::projectConstraint(RECOMMENDED_ORM_VERSION_CONSTRAINT)
+                FirstPartyPackageCatalog::formatProjectConstraint(RECOMMENDED_ORM_VERSION_CONSTRAINT)
             );
 
             if (! ComposerManifest::save($this->projectPath, $composerConfig)) {

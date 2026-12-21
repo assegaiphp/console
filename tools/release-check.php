@@ -50,12 +50,12 @@ try {
     foreach (['console-ref', 'core-root', 'core-ref', 'ref'] as $required) {
       if (!isset($options[$required])) { throw new RuntimeException('--' . $required . ' is required in consumer mode.'); }
     }
-    $console = Assegai\Console\Releases\SourceCheckout::at($options['console-root'] ?? dirname(__DIR__));
+    $console = Assegai\Console\Releases\SourceCheckout::openAt($options['console-root'] ?? dirname(__DIR__));
     $files = glob(__DIR__ . '/../src/Releases/*.php') ?: [];
     $console->verifyFiles($options['console-ref'], [...$files, __FILE__, __DIR__ . '/../src/Util/ProcessRunner.php', __DIR__ . '/../src/Util/ProcessResult.php',
       __DIR__ . '/../src/Util/ComposerManifest.php', __DIR__ . '/../src/Util/RequirementIntent.php',
       __DIR__ . '/policy/composer.json', __DIR__ . '/policy/composer.lock'], dirname(__DIR__));
-    $core = Assegai\Console\Releases\SourceCheckout::at($options['core-root']);
+    $core = Assegai\Console\Releases\SourceCheckout::openAt($options['core-root']);
     $core->verifyFiles($options['core-ref'], [$options['modules'], $options['inventory']]);
     $sourcePins = ['console' => $options['console-ref'], 'core' => $options['core-ref']];
   }

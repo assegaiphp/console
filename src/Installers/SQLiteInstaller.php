@@ -22,13 +22,13 @@ class SQLiteInstaller extends AbstractInstaller
     ];
 
     $defaultDatabaseName = $this->getSuggestedDatabaseName();
-    $dbName = $this->prompts->text('Database name', $defaultDatabaseName);
+    $dbName = $this->prompts->promptForText('Database name', $defaultDatabaseName);
 
     $defaultPath = $this->getSuggestedSQLitePath((string) $dbName);
     $path = match ((string) $this->prompts->select('Connection type', $connectionOptions, 'on-disk')) {
       'in-memory' => ':memory:',
       'in-memory (persistent)' => 'file::memory:?cache=shared',
-      default => $this->prompts->text('Path', $defaultPath)
+      default => $this->prompts->promptForText('Path', $defaultPath)
     };
 
     $newDatabaseConfig = [

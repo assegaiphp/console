@@ -72,14 +72,14 @@ describe('ComposerManifest', function () {
   it('resolves Composer-owned default, contained and external dependency directories', function () {
     $workspace = createComposerManifestWorkspace([]);
     try {
-      expect(ComposerManifest::autoloadFile($workspace))->toBe(realpath($workspace) . '/vendor/autoload.php');
+      expect(ComposerManifest::resolveAutoloadFile($workspace))->toBe(realpath($workspace) . '/vendor/autoload.php');
       ComposerManifest::save($workspace, ['config' => ['vendor-dir' => 'dependencies/vendor']]);
-      expect(ComposerManifest::vendorDirectory($workspace))->toBe(realpath($workspace) . '/dependencies/vendor');
+      expect(ComposerManifest::resolveVendorDirectory($workspace))->toBe(realpath($workspace) . '/dependencies/vendor');
       $external = dirname(realpath($workspace) ?: $workspace) . '/shared-vendor';
       ComposerManifest::save($workspace, ['config' => ['vendor-dir' => $external]]);
-      expect(ComposerManifest::autoloadFile($workspace))->toBe($external . '/autoload.php');
+      expect(ComposerManifest::resolveAutoloadFile($workspace))->toBe($external . '/autoload.php');
       ComposerManifest::save($workspace, ['config' => ['vendor-dir' => '../shared-vendor']]);
-      expect(ComposerManifest::vendorDirectory($workspace))->toBe($external);
+      expect(ComposerManifest::resolveVendorDirectory($workspace))->toBe($external);
     } finally {
       deleteComposerManifestWorkspace($workspace);
     }
@@ -88,7 +88,7 @@ describe('ComposerManifest', function () {
   it('rejects malformed or unsafe explicit dependency directories', function (mixed $directory) {
     $workspace = createComposerManifestWorkspace(['config' => ['vendor-dir' => $directory]]);
     try {
-      expect(fn() => ComposerManifest::vendorDirectory($workspace))->toThrow(RuntimeException::class);
+      expect(fn() => ComposerManifest::resolveVendorDirectory($workspace))->toThrow(RuntimeException::class);
     } finally {
       deleteComposerManifestWorkspace($workspace);
     }

@@ -11,6 +11,20 @@ class SchematicManifestLoader
   /**
    * @param array<string, mixed> $manifest
    */
+  public static function createDefinitionFromManifest(
+    array $manifest,
+    string $manifestPath,
+    string $sourceType,
+    string $source,
+  ): SchematicDefinition
+  {
+    return static::definitionFromManifest($manifest, $manifestPath, $sourceType, $source);
+  }
+
+  /**
+   * @param array<string, mixed> $manifest
+   * @deprecated Use createDefinitionFromManifest(). Scheduled for removal in 0.13.0.
+   */
   public static function definitionFromManifest(
     array $manifest,
     string $manifestPath,
@@ -40,7 +54,7 @@ class SchematicManifestLoader
         throw new RuntimeException(sprintf('Schematic "%s" has an invalid argument definition in %s.', $name, $manifestPath));
       }
 
-      $arguments[] = SchematicArgumentDefinition::fromArray($argument);
+      $arguments[] = SchematicArgumentDefinition::createFromArray($argument);
     }
 
     $options = [];
@@ -49,7 +63,7 @@ class SchematicManifestLoader
         throw new RuntimeException(sprintf('Schematic "%s" has an invalid option definition in %s.', $name, $manifestPath));
       }
 
-      $options[] = SchematicOptionDefinition::fromArray($option);
+      $options[] = SchematicOptionDefinition::createFromArray($option);
     }
 
     $basePath = dirname($manifestPath);
@@ -146,6 +160,6 @@ class SchematicManifestLoader
       throw new RuntimeException(sprintf('Failed to decode schematic manifest: %s', $manifestPath));
     }
 
-    return self::definitionFromManifest($decoded, $manifestPath, $sourceType, $source);
+    return self::createDefinitionFromManifest($decoded, $manifestPath, $sourceType, $source);
   }
 }

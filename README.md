@@ -475,6 +475,18 @@ For reusable team schematics, package manifests can be exposed through `composer
 
 Learn more in the [official documentation](https://assegaiphp.com/guide/getting-started/custom-cli-schematics).
 
+## Console PHP extensions
+
+Use action-named methods in custom schematics, package commands, and tools.
+For example, use `SchematicRegistry::listDefinitions()`, `Text::toKebabCase()`,
+and `applyMigrations()` on Console database migrators. The earlier
+`all()`, `kebabCase()`, and `up()` names remain callable. Each renamed
+method documents its replacement and its scheduled removal in 0.13.0.
+The aliases remain available through 0.12.x. Console migrators implement
+`MigrationRunnerInterface`. Existing custom `MigratorInterface`
+implementations can keep their current method signatures during
+the deprecation window.
+
 ## Stay in touch
 
 * Author - [Andrew Masiye](https://twitter.com/feenix11), [Daniel Kaluba](https://twitter.com/ZombieKlassic)

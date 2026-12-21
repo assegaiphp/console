@@ -43,7 +43,7 @@ class SchematicList extends Command
     $table = new Table($output);
     $table->setHeaders(['Name', 'Aliases', 'Source', 'Origin', 'Description']);
 
-    foreach ($registry->all() as $definition) {
+    foreach ($registry->listDefinitions() as $definition) {
       $table->addRow([
         $definition->name,
         $definition->aliases === [] ? '-' : implode(', ', $definition->aliases),

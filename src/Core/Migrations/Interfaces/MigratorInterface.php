@@ -18,6 +18,7 @@ interface MigratorInterface
    *
    * @param int|null $runs The number of migrations to run.
    * @return int|false The number of migrations run or false if an error occurred.
+   * @deprecated Use applyMigrations() on Console migrators. Scheduled for removal in 0.13.0.
    */
   public function up(?int $runs = null): int|false;
 
@@ -26,6 +27,7 @@ interface MigratorInterface
    *
    * @param int|null $rollbacks The number of migrations to rollback.
    * @return int|false The number of migrations rolled back or false if an error occurred.
+   * @deprecated Use rollbackMigrations() on Console migrators. Scheduled for removal in 0.13.0.
    */
   public function down(?int $rollbacks = null): int|false;
 
@@ -69,6 +71,7 @@ interface MigratorInterface
    * Get the last migration.
    *
    * @return string|false The last migration or false if an error occurred.
+   * @deprecated Use findLastMigration() on Console migrators. Scheduled for removal in 0.13.0.
    */
   public function last(): string|false;
 
@@ -76,6 +79,7 @@ interface MigratorInterface
    * Get the next migration.
    *
    * @return string|false The next migration or false if an error occurred.
+   * @deprecated Use findNextMigration() on Console migrators. Scheduled for removal in 0.13.0.
    */
   public function next(): string|false;
 

@@ -10,6 +10,12 @@ enum ApiFormat: string
   case Postman = 'postman';
   case TypeScript = 'typescript';
 
+  public function getDefaultOutput(): string
+  {
+    return $this->defaultOutput();
+  }
+
+  /** @deprecated Use getDefaultOutput(). Scheduled for removal in 0.13.0. */
   public function defaultOutput(): string
   {
     return match ($this) {

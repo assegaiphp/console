@@ -9,6 +9,12 @@ enum ProjectLanguage: string
   case PHP = 'php';
   case PPPHP = 'ppphp';
 
+  public function getExtension(): string
+  {
+    return $this->extension();
+  }
+
+  /** @deprecated Use getExtension(). Scheduled for removal in 0.13.0. */
   public function extension(): string
   {
     return '.' . $this->value;

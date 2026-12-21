@@ -4,10 +4,11 @@ namespace Assegai\Console\Core\Migrations;
 
 use Assegai\Console\Core\Database\Enumerations\DatabaseType;
 use Assegai\Console\Core\Database\MsSqlDatabase;
+use Assegai\Console\Core\Migrations\Concerns\AdaptsMigratorMethods;
 use Assegai\Console\Core\Migrations\Concerns\ExecutesMigrationScripts;
 use Assegai\Console\Core\Migrations\Enumerations\MigrationListerType;
 use Assegai\Console\Core\Migrations\Interfaces\MigrationListerInterface;
-use Assegai\Console\Core\Migrations\Interfaces\MigratorInterface;
+use Assegai\Console\Core\Migrations\Interfaces\MigrationRunnerInterface;
 use Assegai\Console\Core\Migrations\Listers\AllMigrationsLister;
 use Assegai\Console\Core\Migrations\Listers\PendingMigrationsLister;
 use Assegai\Console\Core\Migrations\Listers\RanMigrationsLister;
@@ -15,14 +16,16 @@ use Assegai\Console\Util\Path;
 use Symfony\Component\Console\Helper\FormatterHelper;
 use Symfony\Component\Console\Output\OutputInterface;
 
-class MsSqlDatabaseMigrator extends MsSqlDatabase implements MigratorInterface
+class MsSqlDatabaseMigrator extends MsSqlDatabase implements MigrationRunnerInterface
 {
+  use AdaptsMigratorMethods;
   use ExecutesMigrationScripts;
 
 
   /**
    * @inheritDoc
    * @noinspection DuplicatedCode
+   * @deprecated Use applyMigrations(). Scheduled for removal in 0.13.0.
    */
   public function up(?int $runs = null): int|false
   {
@@ -94,6 +97,7 @@ class MsSqlDatabaseMigrator extends MsSqlDatabase implements MigratorInterface
   /**
    * @inheritDoc
    * @noinspection DuplicatedCode
+   * @deprecated Use rollbackMigrations(). Scheduled for removal in 0.13.0.
    */
   public function down(?int $rollbacks = null): int|false
   {
@@ -167,7 +171,7 @@ class MsSqlDatabaseMigrator extends MsSqlDatabase implements MigratorInterface
    */
   public function reset(): int|false
   {
-    return $this->down(count($this->listRan() ?: []));
+    return $this->rollbackMigrations(count($this->listRan() ?: []));
   }
 
   /**
@@ -250,6 +254,7 @@ class MsSqlDatabaseMigrator extends MsSqlDatabase implements MigratorInterface
   /**
    * @inheritDoc
    * @noinspection DuplicatedCode
+   * @deprecated Use findLastMigration(). Scheduled for removal in 0.13.0.
    */
   public function last(): string|false
   {
@@ -276,11 +281,12 @@ class MsSqlDatabaseMigrator extends MsSqlDatabase implements MigratorInterface
   /**
    * @inheritDoc
    * @noinspection DuplicatedCode
+   * @deprecated Use findNextMigration(). Scheduled for removal in 0.13.0.
    */
   public function next(): string|false
   {
     /** @duplicates */
-    $lastMigration = $this->last();
+    $lastMigration = $this->findLastMigration();
 
     $allMigrations = $this->listAll();
 

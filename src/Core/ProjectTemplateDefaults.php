@@ -31,7 +31,7 @@ class ProjectTemplateDefaults
     }
 
     $requirements['php'] = '^' . MIN_PHP_VERSION;
-    $requirements[PACKAGE_NAME_CORE] = FirstPartyPackageCatalog::projectConstraint(RECOMMENDED_CORE_VERSION_CONSTRAINT);
+    $requirements[PACKAGE_NAME_CORE] = FirstPartyPackageCatalog::formatProjectConstraint(RECOMMENDED_CORE_VERSION_CONSTRAINT);
     ksort($requirements);
     $config['require'] = $requirements;
 
