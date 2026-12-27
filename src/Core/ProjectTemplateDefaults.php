@@ -201,7 +201,7 @@ class ProjectTemplateDefaults
         'php' => '^' . MIN_PHP_VERSION,
         'ext-pdo' => '*',
         'ext-curl' => '*',
-        'vlucas/phpdotenv' => '^5.4',
+        'vlucas/phpdotenv' => '^5.8.1',
       ],
     ];
   }

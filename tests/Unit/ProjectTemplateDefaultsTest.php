@@ -50,6 +50,7 @@ describe('Project template defaults', function () {
     $template = json_decode(file_get_contents(__DIR__ . '/../../templates/composer.json') ?: '', true);
     expect($template['require'])->not->toHaveKey(PACKAGE_NAME_CORE);
     expect($composer['require']['php'])->toBe('^' . MIN_PHP_VERSION);
+    expect($composer['require']['vlucas/phpdotenv'])->toBe('^5.8.1');
     expect($composer['autoload']['psr-4'])->toBe([]);
   });
 
