@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "repository": "assegaiphp/core",
-  "sourceSha": "9a405927081cf3573faa38b9b87239c21707fae8",
+  "sourceSha": "e31ffdfacf629241fd7a1d1a4f69f52f3ecd0e2f",
   "canonicalModulesPath": "meta/framework-modules.json",
   "inventoryPath": "meta/releases/0.11.json",
   "canonicalModulesSha256": "sha256:19cc773a31fcb3316866749cdc5b7984b086018c52bba33ff2d07685318ab71d",
-  "inventorySha256": "sha256:4f51e28382865ade6cd5687708db29a5fff2095ef8d27e13609224d90b0924bf"
+  "inventorySha256": "sha256:bb194338e07a73e3059b89ded314ff3671b7790874fc228562b9669c1d9a7e26"
 }

@@ -26,8 +26,9 @@ describe('FirstPartyPackageCatalog', function () {
     $constraints = FirstPartyPackageCatalog::getRecommendedConstraints();
     expect($constraints)->toHaveCount(14)
       ->toMatchArray([
-        'assegaiphp/core' => '~0.11.1', 'assegaiphp/console' => '~0.11.1',
-        'assegaiphp/events' => '~0.11.0', 'assegaiphp/orm' => '~0.11.0',
+        'assegaiphp/core' => '~0.11.5', 'assegaiphp/console' => '~0.11.5',
+        'assegaiphp/events' => '~0.11.0', 'assegaiphp/orm' => '~0.11.5',
+        'assegaiphp/common' => '~0.11.4', 'assegaiphp/forms' => '~0.11.1', 'assegaiphp/validation' => '~0.11.1',
         'assegaiphp/attributes' => '~1.0.3', 'assegaiphp/rabbitmq' => '~1.2.0', 'assegaiphp/beanstalkd' => '~1.2.0',
       ]);
     Assert::assertArrayNotHasKey('assegaiphp/cms', $constraints);

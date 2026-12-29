@@ -144,7 +144,7 @@ echo json_encode([
   RECOMMENDED_EVENTS_VERSION_CONSTRAINT,
 ]);
 PHP]);
-    expect(json_decode($output, true))->toBe(['0.10.4', '0.10.4', '0.10.4', '~0.11.1', '~0.11.1', '~0.11.0', '~0.11.0']);
+    expect(json_decode($output, true))->toBe(['0.10.4', '0.10.4', '0.10.4', '~0.11.5', '~0.11.5', '~0.11.5', '~0.11.0']);
   } finally {
     VersionWorkspaceFactory::remove($fixture['root']);
   }
