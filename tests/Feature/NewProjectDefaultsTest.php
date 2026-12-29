@@ -80,7 +80,7 @@ describe('New project defaults', function () {
     try {
       expect($installer->install())->toBe(Command::SUCCESS);
       $composer = json_decode(file_get_contents($workspace . '/composer.json') ?: '', true);
-      expect($composer['require'][PACKAGE_NAME_ORM])->toBe('^0.11.0');
+      expect($composer['require'][PACKAGE_NAME_ORM])->toBe('^0.11.5');
     } finally {
       deleteNewProjectDefaultsWorkspace($workspace);
     }

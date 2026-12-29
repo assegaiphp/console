@@ -197,7 +197,9 @@ The current OpenSwoole path is still experimental. It is intended for careful te
 
 ## Upgrading existing projects
 
-Console maintains explicit compatible package recommendations. The supported Core baseline is `^0.11.0`; ORM, Events and the other compatible companion packages retain their published 0.10 lines. Package recommendations are independent of the running CLI's version metadata. Composer constraints such as `^0.10.0` exclude Core 0.11, so update the global CLI before migrating an existing project:
+New projects require Core `^0.11.5` and phpdotenv `^5.8.1`. Choosing a database during setup adds ORM `^0.11.5`. Console requires Common `~0.11.4`.
+
+If your project requires Core `^0.10.0`, Composer will keep it on the 0.10 line. Update your global CLI, preview the move to 0.11, then apply it.
 
 ```bash
 $ assegai global update
@@ -209,7 +211,7 @@ $ assegai update --to=0.11
 
 The dry run lists every direct requirement change and the Composer update set without changing files. A cross-release update then requires confirmation; non-interactive environments must pass `--yes` explicitly.
 
-If the project itself requires an older `assegaiphp/console`, run the current globally installed CLI so Core and the local Console requirement can move to 0.11 in one Composer transaction. Installed companion packages use their own recommended constraints; compatible newer constraints and independent queue-driver constraints are preserved. The update does not require ORM or Events 0.11 releases.
+If the project also requires `assegaiphp/console`, run the current global CLI so Composer can update Core and the project’s Console package together. The CLI updates companion packages already in your project and preserves compatible newer constraints. Projects that omit ORM or Events can upgrade without adding them.
 
 The command hydrates `assegai.json`, updates `composer.json`, and runs Composer with all dependent packages. It does not rewrite application PHP source or create `config/auth.php`. Review the [update advisor](https://update.assegaiphp.com/) for the application-owned configuration and verification steps. If Composer fails, the CLI restores `assegai.json`, `composer.json`, and `composer.lock`; run `composer install` if Composer changed `vendor/` before failing.
 
